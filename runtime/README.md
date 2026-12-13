@@ -14,6 +14,13 @@ do not establish a tested platform support matrix.
 
 JavaScript host runtime for loading and calling formatters that implement the wasm-fmt Bridge ABI.
 
+For [canonical guests](../component/README.md), import
+`createBridgeHost` from `@wasm-fmt/runtime/canonical`. Pass its imports to
+`WebAssembly.Instance` and use that same host's `createRuntime`. The runtime
+handles resource ownership,
+post-return cleanup and synchronous callbacks. Only the core is loaded by JS.
+
+The default export path continues to serve ABI v1 guests.
 Formatter packages provide their own configuration encoder and use this package for TLV requests,
 WebAssembly memory access, status handling, partial-update edit application, and registered
 configuration lifecycles.
