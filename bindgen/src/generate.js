@@ -609,43 +609,31 @@ ${initialize}${factory}${bindings}`;
  * @param {RenderOptions} options
  */
 function renderNode(options) {
-	const factory = renderStaticFactory();
-	const initialize = renderInitialize("__bridge_wasm", options.initialize);
-	const bindings = renderStaticBindings(options.apiExports);
+	return renderSingleton(options, `import { readFileSync as __bridge_read } from "node:fs";
+const __bridge_module = __bridge_read(new URL("./${options.wasmFile}", import.meta.url));`);
+}
 
-	return `${GENERATED_HEADER}/* @ts-self-types="./${options.mainTypesFile}" */
-import { readFileSync as __bridge_read_file } from "node:fs";
-import __bridge_adapter from "./${options.adapterFile}";
-import { createBridgeHost as __bridge_create_host } from "@wasm-fmt/runtime";
-
-const __bridge_bytes = __bridge_read_file(new URL("${options.wasmFile}", import.meta.url));
-const __bridge_module = new WebAssembly.Module(__bridge_bytes);
-const __bridge_host = __bridge_create_host();
-const __bridge_instance = new WebAssembly.Instance(__bridge_module, __bridge_host.imports);
-const __bridge_wasm = __bridge_instance.exports;
-
-${initialize}${factory}${bindings}`;
+/** @param {RenderOptions} options */
+function renderEsm(options) {
+	return renderSingleton(options, `// prettier-ignore
+import source __bridge_module from "./${options.wasmFile}";`);
 }
 
 /**
  * @param {RenderOptions} options
+ * @param {string} loader
  */
-function renderEsm(options) {
-	const factory = renderStaticFactory();
-	const initialize = renderInitialize("__bridge_wasm", options.initialize);
-	const bindings = renderStaticBindings(options.apiExports);
-
+function renderSingleton(options, loader) {
+	// Keep public names such as URL out of the loader's lexical scope.
+	const fields = options.apiExports.map((name) => `${name}: __bridge_export_${name}`);
+	const aliases = options.apiExports.map((name) => `__bridge_export_${name} as ${name}`);
 	return `${GENERATED_HEADER}/* @ts-self-types="./${options.mainTypesFile}" */
-// prettier-ignore
-import source __bridge_module from "./${options.wasmFile}";
-import __bridge_adapter from "./${options.adapterFile}";
-import { createBridgeHost as __bridge_create_host } from "@wasm-fmt/runtime";
+import { createFormatter as __bridge_create } from "./${options.prefix}factory.js";
+${loader}
 
-const __bridge_host = __bridge_create_host();
-const __bridge_instance = new WebAssembly.Instance(__bridge_module, __bridge_host.imports);
-const __bridge_wasm = __bridge_instance.exports;
-
-${initialize}${factory}${bindings}`;
+const { ${fields.join(", ")} } = __bridge_create(__bridge_module);
+export { ${aliases.join(", ")} };
+`;
 }
 
 /**
