@@ -27,27 +27,27 @@ changes in the changelog.
 
 ## Update versions
 
-Use the repository task instead of running `npm version` in an individual
-package:
+Use the repository task to keep all packages in sync. Avoid running
+`npm version` in an individual package. Choose one update method below
+and replace `X.Y.Z` with the target version in the explicit examples.
 
 ```sh
 mise run version:check
-# Only when upgrading from an earlier version:
-mise run version 0.2.0 --dry-run
-mise run version 0.2.0
-# Subsequent stable releases:
+# Preview and apply an explicit version
+mise run version X.Y.Z --dry-run
+mise run version X.Y.Z
+# Or choose a stable version bump
 mise run version patch
 mise run version minor
 mise run version major
-# Prereleases use an explicit version:
-mise run version 0.2.0-rc.1
+# Example prerelease
+mise run version X.Y.Z-rc.1
 ```
 
-These are alternative examples, not a sequence to run. The version task updates
-the workspace version, both public npm packages, bindgen's exact runtime
-dependency, the exact WIT and macro dependencies, the Go conformance
-requirement, and the corresponding records in `package-lock.json`, `Cargo.lock`
-and `fdk-rust/tests/fixtures/Cargo.lock`. It preserves external dependency
+The version task updates the workspace version, both public npm packages,
+bindgen's exact runtime dependency, the exact WIT and macro dependencies,
+and the Go conformance requirement. It also updates `package-lock.json`,
+`Cargo.lock` and `fdk-rust/tests/fixtures/Cargo.lock`. It preserves external dependency
 resolutions and private fixture versions. The Rust conformance guest inherits
 the workspace version. The private npm conformance package keeps its own version.
 
@@ -69,7 +69,7 @@ use an explicit non-`latest` distribution tag (for example `--tag next`).
 
 ## Prepare and check
 
-1. Run `mise run version <version>` and review the diff. Run
+1. Run `mise run version X.Y.Z` and review the diff. Run
    `mise run version:check` to verify the synchronized versions.
 2. Confirm the support baselines, MIT OR Apache-2.0 metadata, and both license
    texts in every package. Keep the toolchain pins and documented baselines
@@ -153,11 +153,12 @@ See [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and
 
 ### Release commands
 
+Replace `X.Y.Z` with the package version confirmed on the tested `main` commit.
+
 ```sh
-# Confirm the tested main revision is already at 0.2.0.
 mise run version:check
-git tag -a v0.2.0 -m "Release 0.2.0"
-git push origin v0.2.0
+git tag -a vX.Y.Z -m "Release X.Y.Z"
+git push origin vX.Y.Z
 ```
 
 The tag push publishes packages. Do not create a GitHub Release or push a separate

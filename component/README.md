@@ -12,11 +12,11 @@ remain opaque to Bridge.
 
 ## Install
 
-Install the CLI version that matches the guest's Bridge release. The binary
+Replace `X.Y.Z` with the Bridge package version used by your guest. The CLI
 includes the WIT contract and runs without a Bridge checkout.
 
 ```sh
-cargo install wasm-fmt-component --version 0.2.0 --locked
+cargo install wasm-fmt-component --version X.Y.Z --locked
 ```
 
 To build from a local Bridge checkout, run `cargo install --path component --locked`
