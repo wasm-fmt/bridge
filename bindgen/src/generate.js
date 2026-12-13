@@ -811,7 +811,7 @@ export default function initAsync(
 	input?: InitInput | Promise<InitInput>,
 ): Promise<InitOutput>;`
 			: "export default function initAsync(): Promise<InitOutput>;";
-	return `${GENERATED_HEADER}import type * as InitOutput from "./${options.wasmFile}";
+	return `${GENERATED_HEADER}import type * as InitOutput from "./${options.wasmFile}.d.ts";
 type InitOutput = typeof InitOutput;
 
 export type SyncInitInput = BufferSource | WebAssembly.Module;
@@ -819,7 +819,7 @@ export type SyncInitInput = BufferSource | WebAssembly.Module;
 ${asyncTypes}
 export declare function initSync(input: SyncInitInput): InitOutput;
 
-export * from "./${options.mainTypesFile}";
+export * from "./${options.mainTypesFile.replace(/\.d\.ts$/, ".js")}";
 `;
 }
 
