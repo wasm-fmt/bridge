@@ -108,7 +108,7 @@ export async function generateBindings(input, options = {}) {
 	}
 
 	const renderOptions = {
-		name: config.name,
+		prefix: config.prefix,
 		wasmFile: config.wasmFile,
 		adapterFile: config.adapterFile,
 		mainTypesFile: config.mainTypesFile,
@@ -117,18 +117,18 @@ export async function generateBindings(input, options = {}) {
 		hostImports: inspection.hostImports,
 	};
 
-	await writeOutput(join(config.outDir, `${config.name}_factory.js`), renderFactory(renderOptions), files);
-	await writeOutput(join(config.outDir, `${config.name}_factory.d.ts`), renderFactoryTypes(renderOptions), files);
+	await writeOutput(join(config.outDir, `${config.prefix}factory.js`), renderFactory(renderOptions), files);
+	await writeOutput(join(config.outDir, `${config.prefix}factory.d.ts`), renderFactoryTypes(renderOptions), files);
 
 	for (const target of config.targets) {
-		const output = targetOutput(config.name, target);
+		const output = targetOutput(config, target);
 		const source = renderTarget(target, renderOptions);
 		await writeOutput(join(config.outDir, output), source, files);
 	}
 
 	for (const target of ["web", "vite"]) {
 		if (!config.targets.includes(target)) continue;
-		const output = `${config.name}_${target}.d.ts`;
+		const output = `${config.prefix}${target}.d.ts`;
 		const source = renderInitTypes(renderOptions, target);
 		await writeOutput(join(config.outDir, output), source, files);
 	}
@@ -158,15 +158,16 @@ function normalizeConfig(input, baseDir) {
 	}
 
 	const name = requireString(input.name, "name");
-	if (!IDENTIFIER.test(name) || RESERVED_API_NAMES.has(name)) {
-		throw new Error(`name must be a safe JavaScript identifier; received ${JSON.stringify(name)}`);
+	if (!name.split("-").every((part) => IDENTIFIER.test(part)) || RESERVED_API_NAMES.has(name)) {
+		throw new Error(`name must be a safe file prefix; received ${JSON.stringify(name)}`);
 	}
 
+	const prefix = name + (name.includes("-") ? "-" : "_");
 	const wasm = resolveInputPath(baseDir, requireString(input.wasm, "wasm"));
 	const wasmFile = requireFileName(input.wasmFile ?? basename(wasm), "wasmFile");
 	const adapter = resolveInputPath(baseDir, requireString(input.adapter, "adapter"));
 	const adapterFile =
-		input.adapterFile === undefined ? `${name}_binding.js` : requireFileName(input.adapterFile, "adapterFile");
+		input.adapterFile === undefined ? `${prefix}binding.js` : requireFileName(input.adapterFile, "adapterFile");
 
 	assertObject(input.types, "types");
 	const mainTypes = resolveInputPath(baseDir, requireString(input.types.main, "types.main"));
@@ -201,6 +202,7 @@ function normalizeConfig(input, baseDir) {
 
 	const config = {
 		baseDir,
+		prefix,
 		name,
 		wasm,
 		wasmFile,
@@ -374,8 +376,8 @@ function validateOutputDestinations(config) {
  */
 function collectOutputDestinations(config) {
 	const outputs = [
-		{ label: "factory", path: resolve(config.outDir, `${config.name}_factory.js`) },
-		{ label: "factory types", path: resolve(config.outDir, `${config.name}_factory.d.ts`) },
+		{ label: "factory", path: resolve(config.outDir, `${config.prefix}factory.js`) },
+		{ label: "factory types", path: resolve(config.outDir, `${config.prefix}factory.d.ts`) },
 		{ label: "wasmFile", path: resolve(config.outDir, config.wasmFile) },
 		{ label: "adapterFile", path: resolve(config.outDir, config.adapterFile) },
 		{ label: "types.mainFile", path: resolve(config.outDir, config.mainTypesFile) },
@@ -389,14 +391,14 @@ function collectOutputDestinations(config) {
 	for (const target of config.targets) {
 		outputs.push({
 			label: `target ${target}`,
-			path: resolve(config.outDir, targetOutput(config.name, target)),
+			path: resolve(config.outDir, targetOutput(config, target)),
 		});
 	}
 	for (const target of ["web", "vite"]) {
 		if (!config.targets.includes(target)) continue;
 		outputs.push({
 			label: `${target} types`,
-			path: resolve(config.outDir, `${config.name}_${target}.d.ts`),
+			path: resolve(config.outDir, `${config.prefix}${target}.d.ts`),
 		});
 	}
 	outputs.push({
@@ -548,7 +550,7 @@ function renderFactory(options) {
 				`\t\t[${JSON.stringify(name)}]: __bridge_require_function(__bridge_api[${JSON.stringify(name)}], ${JSON.stringify(name)}),`,
 		)
 		.join("\n");
-	return `${GENERATED_HEADER}/* @ts-self-types="./${options.name}_factory.d.ts" */
+	return `${GENERATED_HEADER}/* @ts-self-types="./${options.prefix}factory.d.ts" */
 import __bridge_adapter from "./${options.adapterFile}";
 import { createBridgeHost as __bridge_create_host } from "@wasm-fmt/runtime";
 
@@ -723,7 +725,7 @@ function __bridge_init_async(load) {
 
 /** @param {RenderOptions} options */
 function renderWeb(options) {
-	return `${GENERATED_HEADER}/* @ts-self-types="./${options.name}_web.d.ts" */
+	return `${GENERATED_HEADER}/* @ts-self-types="./${options.prefix}web.d.ts" */
 import __bridge_adapter from "./${options.adapterFile}";
 import { createBridgeHost as __bridge_create_host } from "@wasm-fmt/runtime";
 
@@ -784,7 +786,7 @@ export default function initAsync(input) {
  * @param {RenderOptions} options
  */
 function renderVite(options) {
-	return `${GENERATED_HEADER}/* @ts-self-types="./${options.name}_vite.d.ts" */
+	return `${GENERATED_HEADER}/* @ts-self-types="./${options.prefix}vite.d.ts" */
 import __bridge_init from "./${options.wasmFile}?init";
 import __bridge_adapter from "./${options.adapterFile}";
 import { createBridgeHost as __bridge_create_host } from "@wasm-fmt/runtime";
@@ -952,24 +954,11 @@ function indent(source, level) {
 }
 
 /**
- * @param {string} name
+ * @param {{ name: string, prefix: string }} config
  * @param {string} target
  */
-function targetOutput(name, target) {
-	switch (target) {
-		case "bundler":
-			return `${name}.js`;
-		case "node":
-			return `${name}_node.js`;
-		case "esm":
-			return `${name}_esm.js`;
-		case "web":
-			return `${name}_web.js`;
-		case "vite":
-			return `${name}_vite.js`;
-		default:
-			throw new Error(`unsupported bindings target ${target}`);
-	}
+function targetOutput(config, target) {
+	return target === "bundler" ? `${config.name}.js` : `${config.prefix}${target}.js`;
 }
 
 /**
@@ -1152,7 +1141,7 @@ function isInside(parent, child) {
 
 /**
  * @typedef {object} RenderOptions
- * @property {string} name
+ * @property {string} prefix
  * @property {string} wasmFile
  * @property {string} adapterFile
  * @property {string} mainTypesFile

@@ -9,7 +9,7 @@ export interface BindingsAsset {
 
 /** Build-time inputs for generating a formatter's JavaScript package shell. */
 export interface BindingsConfig {
-	/** Safe identifier used as the generated entry-point filename prefix. */
+	/** Filename prefix. Hyphenated names use a hyphen before each target suffix. */
 	name: string;
 	/** Compiled Bridge guest input path. */
 	wasm: string;

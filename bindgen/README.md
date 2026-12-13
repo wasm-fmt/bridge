@@ -102,7 +102,8 @@ different convenience API.
 
 ## Descriptor
 
-- `name`: safe JavaScript identifier used as the generated file prefix.
+- `name` supplies the filename prefix. Names such as `sql_fmt` use an underscore
+  before the target name. Hyphenated names such as `clang-format` use a hyphen.
 - `wasm`: input Wasm guest.
 - `wasmFile`: optional output Wasm filename; defaults to the input basename.
 - `adapter`: module whose default export implements `FormatterAdapter<Api>`.
