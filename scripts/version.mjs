@@ -54,9 +54,9 @@ export function planVersion(read, requested) {
 		edit(path, /(^\s*"version": ")([^"]+)(",?$)/gm);
 	}
 	edit("bindgen/package.json", /(^\s*"@wasm-fmt\/runtime": ")([^"]+)(",?$)/gm);
-	edit("crates/wasm-fmt-fdk/Cargo.toml", /(^wasm-fmt-fdk-macros = \{ version = "=)([^"]+)(".*$)/gm);
+	edit("fdk-rust/Cargo.toml", /(^wasm-fmt-fdk-macros = \{ version = "=)([^"]+)(".*$)/gm);
 	edit("conformance/guests/go/go.mod", /(^require github\.com\/wasm-fmt\/bridge\/fdk-go v)(\S+)($)/gm);
-	for (const path of ["Cargo.lock", "crates/wasm-fmt-fdk/tests/fixtures/Cargo.lock"]) {
+	for (const path of ["Cargo.lock", "fdk-rust/tests/fixtures/Cargo.lock"]) {
 		let content = read(path);
 		const names = ["wasm-fmt-fdk", "wasm-fmt-fdk-macros"];
 		if (path === "Cargo.lock") names.push("bridge-conformance-rust", "wasm-fmt-wit");

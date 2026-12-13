@@ -10,7 +10,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-bridge = { package = "wasm-fmt-fdk", path = "../../../crates/wasm-fmt-fdk" }
+bridge = { package = "wasm-fmt-fdk", path = "../../../fdk-rust" }
 
 [features]
 host-formatting = ["bridge/host-formatting"]

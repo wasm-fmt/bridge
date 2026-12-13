@@ -1,8 +1,8 @@
 [workspace]
 members = [
     "conformance/guests/rust",
-    "crates/wasm-fmt-fdk",
-    "crates/wasm-fmt-fdk/macros",
+    "fdk-rust",
+    "fdk-rust/macros",
     "wit",
 ]
 resolver = "3"

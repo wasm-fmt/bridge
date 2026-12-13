@@ -11,16 +11,16 @@ test("coordinated bump preserves external dependencies and private fixture versi
 	const updated = (path) => plan.changes.get(path) ?? read(path);
 	assert.equal(planVersion(updated).current, "1.2.3-rc.1");
 	assert.equal(JSON.parse(updated("bindgen/package.json")).dependencies["@wasm-fmt/runtime"], "1.2.3-rc.1");
-	assert.match(updated("crates/wasm-fmt-fdk/Cargo.toml"), /version = "=1.2.3-rc.1"/);
+	assert.match(updated("fdk-rust/Cargo.toml"), /version = "=1.2.3-rc.1"/);
 	assert.equal(updated("wit/bridge.wit"), read("wit/bridge.wit"));
 	assert.match(updated("conformance/guests/go/go.mod"), /fdk-go v1.2.3-rc.1/);
-	for (const path of ["Cargo.lock", "crates/wasm-fmt-fdk/tests/fixtures/Cargo.lock"]) {
+	for (const path of ["Cargo.lock", "fdk-rust/tests/fixtures/Cargo.lock"]) {
 		const unrelated = (text) => text.split("[[package]]").filter((block) =>
 			!/^\s*name = "(?:wasm-fmt-fdk|wasm-fmt-fdk-macros|bridge-conformance-rust|wasm-fmt-wit)"/.test(block));
 		assert.deepEqual(unrelated(updated(path)), unrelated(read(path)));
 	}
 	assert.equal(updated("conformance/package.json"), read("conformance/package.json"));
-	assert.equal(updated("crates/wasm-fmt-fdk/tests/fixtures/Cargo.toml"), read("crates/wasm-fmt-fdk/tests/fixtures/Cargo.toml"));
+	assert.equal(updated("fdk-rust/tests/fixtures/Cargo.toml"), read("fdk-rust/tests/fixtures/Cargo.toml"));
 });
 
 test("major/minor/patch reset the lower components", () => {
