@@ -125,7 +125,4 @@ macro_rules! __bridge_export {
             > = $crate::__private::Route::new::<$endpoint>();
         }
     };
-    ($other:ident, $endpoint:ident) => {
-        compile_error!("the formatter world supports format and format_range");
-    };
 }

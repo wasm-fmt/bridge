@@ -7,9 +7,9 @@ Requires Rust **1.98.1** or newer. Formatter authors should use
 matching macro version. The generated private FDK interface is not a
 separately supported public API.
 
-Procedural macro implementation for `wasm-fmt-fdk`. Formatter authors should
-depend on `wasm-fmt-fdk`, which re-exports these macros through the `bridge`
-crate API.
+`#[bridge::formatter]` validates the `format` and `format_range` signatures
+and generates typed calls into the FDK. `#[bridge::config]` marks a concrete
+configuration type for both endpoints.
 
 ## License
 
