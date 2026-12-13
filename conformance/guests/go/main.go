@@ -9,8 +9,6 @@ import (
 	bridge "github.com/wasm-fmt/bridge/fdk-go"
 )
 
-var engine = bridge.NewConfigRangeEngine[conformanceConfig](conformanceFormatter{})
-
 type conformanceFormatter struct{}
 
 type conformanceConfig struct {
@@ -107,46 +105,6 @@ func edit(start uint32, end uint32, text string) bridge.TextEdit {
 		Range: bridge.TextRange{Start: start, End: end},
 		Text:  text,
 	}
-}
-
-//go:wasmexport wasm_fmt_abi_version
-func WasmFmtABIVersion() uint32 {
-	return bridge.ABIVersion
-}
-
-//go:wasmexport wasm_fmt_alloc
-func WasmFmtAlloc(size uint32) uint32 {
-	return engine.Alloc(size)
-}
-
-//go:wasmexport wasm_fmt_reset
-func WasmFmtReset() {
-	engine.Reset()
-}
-
-//go:wasmexport wasm_fmt_register_config
-func WasmFmtRegisterConfig(id uint32, pointer uint32, length uint32) uint32 {
-	return engine.RegisterConfig(id, pointer, length)
-}
-
-//go:wasmexport wasm_fmt_release_config
-func WasmFmtReleaseConfig(id uint32) {
-	engine.ReleaseConfig(id)
-}
-
-//go:wasmexport wasm_fmt_format
-func WasmFmtFormat(pointer uint32, length uint32) uint32 {
-	return engine.Format(pointer, length)
-}
-
-//go:wasmexport wasm_fmt_output
-func WasmFmtOutput() uint32 {
-	return engine.Output()
-}
-
-//go:wasmexport wasm_fmt_error
-func WasmFmtError() uint32 {
-	return engine.Error()
 }
 
 func main() {}

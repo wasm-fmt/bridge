@@ -5,25 +5,17 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { generateBindings } from "../../bindgen/src/index.js";
 import test from "node:test";
-import { createFormatterContext, createBridgeHost as createV1Host } from "../../runtime/src/index.js";
+import { createFormatterContext } from "../../runtime/src/index.js";
 import { createBridgeHost } from "../../runtime/src/canonical.js";
 
 const guests = ["rust", "go"];
 
 async function load(name) {
-	const host = name === "go" ? createV1Host() : createBridgeHost();
+	const host = createBridgeHost();
 	const bytes = await readFile(new URL(`../artifacts/${name}-host.wasm`, import.meta.url));
 	const module = new WebAssembly.Module(bytes);
 	const imports = WebAssembly.Module.imports(module);
-	if (name === "go") {
-		assert.deepEqual(imports.map((x) => x.name).sort(), [
-			"embedded_result_len",
-			"format_embedded",
-			"read_embedded_result",
-		]);
-	} else {
-		assert.ok(imports.some((x) => x.name === "format-embedded"));
-	}
+	assert.ok(imports.some((x) => x.name === "format-embedded"));
 	const wasm = new WebAssembly.Instance(module, host.imports).exports;
 	wasm._initialize?.();
 	const runtime = host.createRuntime(wasm, { encodeConfig: (x) => new TextEncoder().encode(x) });

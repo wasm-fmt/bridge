@@ -4,6 +4,8 @@ package main
 
 import bridge "github.com/wasm-fmt/bridge/fdk-go"
 
+func init() { bridge.Export(bridge.NewHostEngine[conformanceConfig](hostFormatter{})) }
+
 type hostFormatter struct{ conformanceFormatter }
 
 func (hostFormatter) Format(source []byte, filename *string, ranges []bridge.TextRange, config conformanceConfig, host *bridge.Host) bridge.FormatResult {
@@ -22,5 +24,3 @@ func (hostFormatter) Format(source []byte, filename *string, ranges []bridge.Tex
 	}
 	return bridge.FullUpdate([]byte(result.Text))
 }
-
-func init() { engine = bridge.NewHostEngine[conformanceConfig](hostFormatter{}) }

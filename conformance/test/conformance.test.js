@@ -3,23 +3,10 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 import { createBridgeHost } from "../../runtime/src/canonical.js";
-import { createBridgeRuntime } from "../../runtime/src/index.js";
 
 const encoder = new TextEncoder();
-const v1Guests = ["go"];
-const componentGuest = "rust";
-const requiredFunctionExports = [
-  "wasm_fmt_abi_version",
-  "wasm_fmt_alloc",
-  "wasm_fmt_reset",
-  "wasm_fmt_register_config",
-  "wasm_fmt_release_config",
-  "wasm_fmt_format",
-  "wasm_fmt_output",
-  "wasm_fmt_error",
-];
 
-for (const guestName of [...v1Guests, componentGuest]) {
+for (const guestName of ["rust", "go"]) {
   test(`${guestName} guest implements partial updates`, async () => {
     const { runtime } = await loadGuest(guestName);
 
@@ -127,132 +114,12 @@ for (const guestName of [...v1Guests, componentGuest]) {
   });
 }
 
-for (const guestName of v1Guests) {
-  test(`${guestName} v1 guest exposes distinct result statuses`, async () => {
-    const exports = await loadGuestExports(guestName);
-    assert.equal(invokeFormat(exports, "same", "empty"), 2);
-    assert.equal(invokeFormat(exports, "same", "unchanged"), 0);
-    assert.equal(invokeFormat(exports, "same", "identical-full"), 1);
-    assert.equal(invokeFormat(exports, "same", "error"), 3);
-    assert.equal(invokeFormat(exports, "a💩b", "invalid-unicode-boundary"), 3);
-  });
-
-  test(`${guestName} v1 guest rejects duplicate config IDs and released handles`, async () => {
-    const exports = await loadGuestExports(guestName);
-    const rawConfigId = 41;
-    assert.equal(registerConfig(exports, rawConfigId, encoder.encode("raw:")), 1);
-    assert.equal(registerConfig(exports, rawConfigId, encoder.encode("replacement:")), 3);
-    const request = encodeRequest("body", "config", undefined, rawConfigId);
-    const requestPtr = exports.wasm_fmt_alloc(request.length);
-    new Uint8Array(exports.memory.buffer, requestPtr, request.length).set(request);
-    assert.equal(exports.wasm_fmt_format(requestPtr, request.length), 1);
-    const resultPtr = exports.wasm_fmt_output();
-    const resultLength = new DataView(exports.memory.buffer).getUint32(resultPtr, true);
-    const resultBytes = new Uint8Array(exports.memory.buffer, resultPtr + 4, resultLength);
-    assert.equal(new TextDecoder().decode(resultBytes), "raw:body");
-    exports.wasm_fmt_reset();
-    exports.wasm_fmt_release_config(rawConfigId);
-    assert.equal(
-      invokeEndpoint(
-        exports,
-        exports.wasm_fmt_format,
-        encodeRequest("body", "config", undefined, rawConfigId),
-      ),
-      3,
-    );
-  });
-
-  test(`${guestName} guest requires a complete, single-use input allocation`, async () => {
-    const exports = await loadGuestExports(guestName);
-    const ptr = exports.wasm_fmt_alloc(8);
-    assert.throws(() => exports.wasm_fmt_format(ptr + 1, 8), WebAssembly.RuntimeError);
-
-    const emptyGuest = await loadGuestExports(guestName);
-    const emptyPtr = emptyGuest.wasm_fmt_alloc(0);
-    assert.equal(emptyPtr, 0);
-    assert.equal(emptyGuest.wasm_fmt_register_config(1, emptyPtr, 0), 1);
-    assert.throws(() => emptyGuest.wasm_fmt_register_config(2, emptyPtr, 0), WebAssembly.RuntimeError);
-  });
-
-  test(`${guestName} guest rejects malformed range wire payloads`, async () => {
-    const exports = await loadGuestExports(guestName);
-    const endpoint = exports.wasm_fmt_format;
-
-    assert.equal(
-      invokeEndpoint(
-        exports,
-        endpoint,
-        encodeRequest("abc", undefined, new Uint8Array([1, 0, 0])),
-      ),
-      3,
-    );
-    assert.equal(
-      invokeEndpoint(
-        exports,
-        endpoint,
-        encodeRequest("abc", undefined, encodeRanges([{ start: 0, end: 4 }])),
-      ),
-      3,
-    );
-    assert.equal(
-      invokeEndpoint(
-        exports,
-        endpoint,
-        encodeRequest(
-          "a💩b",
-          undefined,
-          encodeRanges([{ start: 2, end: 5 }]),
-        ),
-      ),
-      3,
-    );
-  });
-
-  test(`${guestName} guest has the complete import-free ABI`, async () => {
-    const bytes = await readFile(
-      new URL(`../artifacts/${guestName}.wasm`, import.meta.url),
-    );
-    const module = await WebAssembly.compile(bytes);
-
-    assert.deepEqual(WebAssembly.Module.imports(module), []);
-    const moduleExports = WebAssembly.Module.exports(module);
-    assert.deepEqual(
-      moduleExports.find(({ name }) => name === "memory"),
-      { name: "memory", kind: "memory" },
-    );
-    const expectedExports = requiredFunctionExports;
-
-    assert.deepEqual(
-      moduleExports
-        .filter(({ name }) => name.startsWith("wasm_fmt_"))
-        .toSorted((left, right) => left.name.localeCompare(right.name)),
-      expectedExports
-        .map((name) => ({ name, kind: "function" }))
-        .toSorted((left, right) => left.name.localeCompare(right.name)),
-    );
-  });
-}
-
-async function loadGuestExports(guestName) {
-  const bytes = await readFile(
-    new URL(`../artifacts/${guestName}.wasm`, import.meta.url),
-  );
-  const { instance } = await WebAssembly.instantiate(bytes, {});
-  instance.exports._initialize?.();
-
-  return instance.exports;
-}
-
 async function loadGuest(guestName) {
-  const options = { encodeConfig: encodeConformanceConfig };
-  if (guestName === componentGuest) {
-    const bytes = await readFile(new URL(`../artifacts/${guestName}.wasm`, import.meta.url));
-    const host = createBridgeHost();
-    const { instance: { exports } } = await WebAssembly.instantiate(bytes, host.imports);
-    return { exports, runtime: host.createRuntime(exports, options) };
-  }
-  const exports = await loadGuestExports(guestName);
-  return { exports, runtime: createBridgeRuntime(exports, options) };
+  const bytes = await readFile(new URL(`../artifacts/${guestName}.wasm`, import.meta.url));
+  const host = createBridgeHost();
+  const { instance: { exports } } = await WebAssembly.instantiate(bytes, host.imports);
+  exports._initialize?.();
+  return { exports, runtime: host.createRuntime(exports, { encodeConfig: encodeConformanceConfig }) };
 }
 
 function encodeConformanceConfig(config) {
@@ -263,80 +130,4 @@ function encodeConformanceConfig(config) {
     throw new TypeError("conformance config must be a string or Uint8Array");
   }
   return encoder.encode(config);
-}
-
-function registerConfig(wasm, id, config) {
-  const pointer = wasm.wasm_fmt_alloc(config.length);
-  new Uint8Array(wasm.memory.buffer, pointer, config.length).set(config);
-
-  try {
-    return wasm.wasm_fmt_register_config(id, pointer, config.length);
-  } finally {
-    wasm.wasm_fmt_reset();
-  }
-}
-
-function invokeFormat(wasm, source, filename) {
-  const request = encodeRequest(source, filename);
-  return invokeEndpoint(wasm, wasm.wasm_fmt_format, request);
-}
-
-function invokeEndpoint(wasm, endpoint, request) {
-  const pointer = wasm.wasm_fmt_alloc(request.length);
-  new Uint8Array(wasm.memory.buffer, pointer, request.length).set(request);
-
-  try {
-    return endpoint(pointer, request.length);
-  } finally {
-    wasm.wasm_fmt_reset();
-  }
-}
-
-function encodeRequest(source, filename, ranges, registeredConfig) {
-  const magic = encoder.encode("WASM-FMT");
-  const fields = [[1, encoder.encode(source)]];
-  if (filename !== undefined) {
-    fields.push([2, encoder.encode(filename)]);
-  }
-  if (registeredConfig !== undefined) {
-    const bytes = new Uint8Array(4);
-    new DataView(bytes.buffer).setUint32(0, registeredConfig, true);
-    fields.push([4, bytes]);
-  }
-  if (ranges !== undefined) {
-    fields.push([5, ranges]);
-  }
-  const length = fields.reduce(
-    (total, [, value]) => total + 8 + value.length,
-    magic.length,
-  );
-  const request = new Uint8Array(length);
-  const view = new DataView(request.buffer);
-  request.set(magic);
-
-  let offset = magic.length;
-  for (const [tag, value] of fields) {
-    view.setUint16(offset, tag, true);
-    view.setUint16(offset + 2, 0, true);
-    view.setUint32(offset + 4, value.length, true);
-    offset += 8;
-    request.set(value, offset);
-    offset += value.length;
-  }
-
-  return request;
-}
-
-function encodeRanges(ranges) {
-  const payload = new Uint8Array(4 + ranges.length * 8);
-  const view = new DataView(payload.buffer);
-  view.setUint32(0, ranges.length, true);
-
-  let offset = 4;
-  for (const range of ranges) {
-    view.setUint32(offset, range.start, true);
-    view.setUint32(offset + 4, range.end, true);
-    offset += 8;
-  }
-  return payload;
 }

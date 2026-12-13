@@ -24,6 +24,7 @@ for (const host of [false, true]) {
     "-target=wasm-unknown", "-gc=conservative", "-no-debug",
     ...(host ? ["-tags=bridge_host"] : []), ".",
   ], resolve(directory, "guests/go"));
+  buildPair(go, go);
 }
 
 function buildPair(source, output) {

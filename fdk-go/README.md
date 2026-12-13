@@ -2,9 +2,15 @@
 
 ## Installation and support
 
-Requires Go **1.27.1** or newer. The validated Wasm compiler is TinyGo
-**0.42.0**, built with `-target=wasm-unknown -gc=conservative`.
-Install the latest release with:
+This module builds formatter guests. Use Go **1.27.1** or newer for native
+engine tests and TinyGo **0.43.0** with `-target=wasm-unknown -gc=conservative`
+for Wasm. The standard Go `wasip1` target requires additional WASI imports
+that the Bridge JavaScript host and component builder do not supply.
+
+The module includes the [generated bindings](bindings_tinygo.gen.go) for both
+formatter worlds. Consumers can build the guest directly with TinyGo.
+
+Install the Go module with `go get`.
 
 ```sh
 go get github.com/wasm-fmt/bridge/fdk-go@latest
@@ -13,13 +19,46 @@ go get github.com/wasm-fmt/bridge/fdk-go@latest
 This subdirectory module is released with the Git tag `fdk-go/vX.Y.Z`;
 consumers use `@vX.Y.Z` in `go get`, without the tag's `fdk-go/` prefix.
 
-Go formatter development kit for the wasm-fmt Bridge ABI.
+## Export a formatter
 
-The package name is `bridge`:
+Call `bridge.Export` once from the main package. The FDK implements the
+formatter exports and manages guest allocations and configuration resources.
 
 ```go
-import "github.com/wasm-fmt/bridge/fdk-go"
+package main
+
+import bridge "github.com/wasm-fmt/bridge/fdk-go"
+
+type formatter struct{}
+
+func (formatter) Format(source []byte, filename *string) bridge.FormatResult {
+    return bridge.Unchanged()
+}
+
+func init() { bridge.Export(bridge.NewEngine(formatter{})) }
+
+func main() {}
 ```
+
+Choose the engine that matches the formatter's signature. A formatter with
+configuration uses `bridge.Export(bridge.NewConfigEngine[Options](formatter{}))`.
+
+Install the component CLI for the same Bridge release as the Go module.
+Compile the main package once and run the builder on the resulting core.
+
+```sh
+cargo install wasm-fmt-component --locked
+mkdir -p build
+tinygo build -target=wasm-unknown -gc=conservative -no-debug -o build/example.wasm .
+wasm-fmt-component build build/example.wasm build/example.wasm
+```
+
+The builder detects the embedded host import and produces both
+`build/example.wasm` and `build/example.component.wasm`. JS bindgen uses the
+core path and includes the sibling component automatically. Other hosts can
+load the standalone component. The two files contain the same formatter core.
+
+## Formatter types
 
 Formatters without configuration use `NewEngine` and implement `Formatter`:
 
@@ -71,7 +110,7 @@ func (formatter) Format(
 Formatters supporting both configuration and ranges use
 `NewConfigRangeEngine[C]` and implement `ConfigRangeFormatter[C]`.
 
-The four constructors declare the formatter's capabilities explicitly:
+The selected constructor declares the formatter’s capabilities.
 
 | Constructor | Configuration | Ranges |
 | --- | --- | --- |
@@ -79,6 +118,7 @@ The four constructors declare the formatter's capabilities explicitly:
 | `NewRangeEngine` | No | Yes |
 | `NewConfigEngine[C]` | Yes | No |
 | `NewConfigRangeEngine[C]` | Yes | Yes |
+| `NewHostEngine[C]` | Yes | Yes |
 
 Sending a ranges field to an engine without range support is an error. For a
 range-aware formatter, `nil` means the request omitted ranges and therefore
@@ -106,25 +146,21 @@ non-overlapping.
 The optional filename is `nil` when the request omits the field. A non-nil
 pointer to `""` represents a present-but-empty filename.
 
-Each engine belongs to one serial, non-reentrant guest instance. Exported
-operations must use the complete current `Alloc` buffer; arbitrary pointers
-and subranges are invalid. A trap invalidates the instance permanently.
+Each engine belongs to one serial, non-reentrant guest instance. The host
+allocates each string and list independently. A trap invalidates the instance.
 Registration eagerly decodes configuration and rejects already-live ids.
 Formatter methods must treat configuration as read-only, including slices,
 maps, and pointers stored inside it. Request inputs must not escape the call.
 
 Build TinyGo guests with `-target=wasm-unknown -gc=conservative`. The target's
 default `leaking` allocator never reclaims memory, so it is unsuitable for a
-reusable Bridge instance. Reset drops transient roots; garbage collection
-reclaims them without requiring linear memory to shrink.
-
-## License
-
-Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+reusable Bridge instance. Component post-return hooks release
+transient buffers for garbage collection.
 
 ## Embedded formatting
 
-`NewHostEngine[C]` accepts a `HostFormatter[C]`, with config decoding/defaults
+`bridge.Export(bridge.NewHostEngine[C](formatter))` binds a
+`HostFormatter[C]` with config decoding/defaults
 and `Format(source, filename, ranges, config, host *Host)`. It supports config
 and range fields; reject non-nil ranges explicitly if the formatter does not
 implement range formatting. `host.FormatEmbedded(EmbeddedRequest{Source: text,
@@ -133,7 +169,11 @@ Filename: "embedded.py", LineWidth: 80})` returns `(EmbeddedResult, error)`.
 LineWidth zero omits the hint. The Host expires when Format returns, including
 copies of the handle. DecodeConfig does not receive it.
 
-The TinyGo wasm-unknown implementation supplies the optional import group.
+TinyGo imports `format-embedded` for this engine.
 Unused host support is removed from ordinary guest binaries. Native builds
 return an unsupported-target error from this operation. Source/config and
 response storage remain independent; callbacks are synchronous.
+
+## License
+
+Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.

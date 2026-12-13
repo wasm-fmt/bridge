@@ -27,7 +27,8 @@ at its root.
 For C and C++ guests, the C generator writes `plugin.h`, `plugin.c` and
 `plugin_component_type.o`. Compile and link those files with
 your formatter. Append `--with-host` to `c-bindings` for embedded formatting.
-Rust guests use the [Rust FDK](../fdk-rust/README.md) and skip C generation.
+The [Rust FDK](../fdk-rust/README.md) and [Go FDK](../fdk-go/README.md)
+let guests skip C generation.
 
 ```sh
 wasm-fmt-component c-bindings build/bridge
@@ -46,6 +47,27 @@ component instantiation and the JS bindings invoke it when loading the core.
 The input must expose the canonical functions generated for this WIT. Existing
 v1 TLV guests continue to work with the v1 runtime and need new guest bindings
 before they can be packaged as components.
+
+## Regenerate the TinyGo guest bindings
+
+Run `mise run generate:go` from the Bridge root after changing the WIT. The
+[Go FDK](../fdk-go/README.md) ships the generated file. Both worlds use the
+same exports. TinyGo removes the host import from guests that never call it.
+
+```sh
+cargo run --locked -p wasm-fmt-component -- tinygo-bindings fdk-go
+cargo run --locked -p wasm-fmt-component -- tinygo-bindings fdk-go --check
+```
+
+The [generator](src/tinygo/mod.rs) uses `wit-bindgen-core` to derive symbols,
+flattened parameters, memory layouts and conversions for synchronous wasm32.
+It runs `gofmt` on the result. `--check` compares the output without writing it.
+The builder's `build` command runs independently of `gofmt`.
+
+The [emitter](src/tinygo/emit.rs) maps WIT operations and cases to the Go
+formatter API. New operations or value kinds can require a new mapping.
+Allocation tracking, configuration ownership and callback lifetimes stay in
+the Go FDK.
 
 ## Consume with Wasmtime
 

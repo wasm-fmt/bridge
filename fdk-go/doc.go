@@ -1,7 +1,4 @@
-// Package bridge implements the formatter side of the wasm-fmt Bridge ABI v1.
-//
-// An Engine owns one synchronous, non-reentrant guest instance. It manages
-// single-use input allocations, validated results, and eagerly decoded,
-// read-only registered configurations. TinyGo Wasm builds must enable
-// conservative garbage collection for long-lived instances.
+// Package bridge exports TinyGo formatters through the shared wasm-fmt WIT.
+// Bind one engine per instance with Export. Registered configurations belong
+// to that engine and remain live until the host drops the resource.
 package bridge

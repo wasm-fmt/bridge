@@ -1,8 +1,8 @@
 # Conformance
 
-The Rust guest exercises both worlds of the [shared WIT](../wit/bridge.wit).
-The JavaScript host loads the core extracted from each component. The Go
-guest still exercises the v1 host and its wire format.
+The suite builds the Rust and TinyGo guests against the [shared WIT](../wit/bridge.wit).
+Each language exercises both worlds. The component builder verifies the world
+and extracts the matching core for the JavaScript host.
 
 The same requests cover configuration resources, UTF-8 ranges, ordered edits,
 diagnostics and bounded memory. Host-enabled guests also exercise synchronous

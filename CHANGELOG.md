@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Go formatters bind their engine once with `bridge.Export`. The FDK
+  ships the TinyGo bindings generated from the shared WIT, including the
+  synchronous host callback.
 - Rust formatter guests now target the shared `wasm-fmt:bridge@0.2.0` WIT
   world. Rebuild the guest and regenerate its JavaScript bindings together.
 - The `wasm-fmt-component` CLI builds a core Wasm module and a standalone

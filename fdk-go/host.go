@@ -1,7 +1,6 @@
 package bridge
 
 import (
-	"encoding/binary"
 	"errors"
 	"unicode/utf8"
 )
@@ -24,7 +23,9 @@ type EmbeddedResult struct {
 // and any retained handle are unusable. Calls must remain synchronous.
 type Host struct{ call *hostCall }
 
-type hostCall struct{ active bool }
+type hostCall struct {
+	active bool
+}
 
 func (h *Host) FormatEmbedded(request EmbeddedRequest) (EmbeddedResult, error) {
 	if h == nil || h.call == nil || !h.call.active {
@@ -33,29 +34,7 @@ func (h *Host) FormatEmbedded(request EmbeddedRequest) (EmbeddedResult, error) {
 	if request.Filename == "" || !utf8.ValidString(request.Filename) || !utf8.ValidString(request.Source) {
 		return EmbeddedResult{}, errors.New("embedded request requires UTF-8 source and nonempty filename")
 	}
-	length := uint64(24) + uint64(len(request.Source)) + uint64(len(request.Filename))
-	if request.LineWidth != 0 {
-		length += 12
-	}
-	if length > uint64(^uint32(0)) || length > uint64(int(^uint(0)>>1)) {
-		return EmbeddedResult{}, errors.New("embedded request exceeds address space")
-	}
-	bytes := make([]byte, 0, int(length))
-	bytes = append(bytes, "WASM-EMB"...)
-	bytes = appendEmbeddedField(bytes, 1, 1, []byte(request.Source))
-	bytes = appendEmbeddedField(bytes, 2, 1, []byte(request.Filename))
-	if request.LineWidth != 0 {
-		width := binary.LittleEndian.AppendUint32(nil, request.LineWidth)
-		bytes = appendEmbeddedField(bytes, 3, 0, width)
-	}
-	return exchangeEmbedded(bytes)
-}
-
-func appendEmbeddedField(bytes []byte, tag, flags uint16, value []byte) []byte {
-	bytes = binary.LittleEndian.AppendUint16(bytes, tag)
-	bytes = binary.LittleEndian.AppendUint16(bytes, flags)
-	bytes = binary.LittleEndian.AppendUint32(bytes, uint32(len(value)))
-	return append(bytes, value...)
+	return exchange(request)
 }
 
 // HostFormatter supports config and optional ranges, with call-scoped host access.
@@ -66,7 +45,9 @@ type HostFormatter[C any] interface {
 	Format(source []byte, filename *string, ranges []TextRange, config C, host *Host) FormatResult
 }
 
-type hostFormatterAdapter[C any] struct{ formatter HostFormatter[C] }
+type hostFormatterAdapter[C any] struct {
+	formatter HostFormatter[C]
+}
 
 func (a hostFormatterAdapter[C]) supportsConfig() bool { return true }
 func (a hostFormatterAdapter[C]) supportsRanges() bool { return true }

@@ -24,9 +24,14 @@ run = "node scripts/version.mjs"
 description = "Check release versions and Cargo lockfiles are synchronized"
 run = "node scripts/version.mjs --check"
 
+[tasks."generate:go"]
+description = "Regenerate the TinyGo guest bindings from the shared WIT"
+run = "cargo run --locked -p wasm-fmt-component -- tinygo-bindings fdk-go"
+
 [tasks.check]
-description = "Check Rust formatting and lint all workspace targets"
+description = "Check generated TinyGo bindings, Rust formatting and workspace lints"
 run = """
+cargo run --locked -p wasm-fmt-component -- tinygo-bindings fdk-go --check
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo clippy --locked --target wasm32-unknown-unknown -p bridge-conformance-rust --features host-formatting -- -D warnings

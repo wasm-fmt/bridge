@@ -25,6 +25,8 @@ test("core modules expose only the selected WIT formatter interface", async () =
   for (const [name, hasHost] of [
     ["rust-host", true],
     ["rust", false],
+    ["go", false],
+    ["go-host", true],
   ]) {
     const bytes = await readFile(artifact(name + ".wasm"));
     const component = await readFile(artifact(name + ".component.wasm"));
