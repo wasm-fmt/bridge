@@ -122,8 +122,9 @@ different convenience API.
 - `initialize`: `"auto"` (the default), `false`, or a Wasm function export
   name. Auto mode invokes `_initialize` when present.
 
-The generator rejects duplicate output destinations and source/output
-collisions before cleaning or writing files.
+The generator plans every copy and generated file before cleaning or writing
+the output. Each destination must be unique. A copied directory owns its
+entire subtree, so other outputs cannot go inside it.
 
 Web and Vite entries share a single initialization lifecycle per imported module.
 Concurrent asynchronous calls share the first initialization promise and input.

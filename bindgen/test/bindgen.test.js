@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rename, symlink, writeFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import test from "node:test";
@@ -57,6 +57,24 @@ test("generates static bindings and initializes each adapter once", async () => 
 
 	const copiedAsset = await readFile(join(fixture.outDir, "NOTICE"), "utf8");
 	assert.equal(copiedAsset, "fixture asset");
+});
+
+test("every emitted binding has a checked destination before cleanup", async () => {
+	const { config, root, outDir } = await createFixture();
+	const generate = (options) => generateBindings({ ...config, bundleRuntime: true, ...options }, { baseDir: root });
+	const { files } = await generate({});
+	const sentinel = join(outDir, "keep");
+	await writeFile(sentinel, "untouched");
+	for (const file of files) {
+		const to = relative(outDir, file);
+		await assert.rejects(generate({ assets: ["NOTICE", { from: "NOTICE", to }] }), /destination collision/);
+	}
+	await assert.rejects(
+		generate({ assets: [{ from: "NOTICE", to: "fixture_node.js/nested" }] }),
+		/destination contains another output/,
+	);
+	await assert.rejects(generate({ outDir: root + "/." }), /strict descendant/);
+	assert.equal(await readFile(sentinel, "utf8"), "untouched");
 });
 
 test("rejects unsupported imports and missing canonical exports", async (context) => {
