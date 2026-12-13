@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Shared WebAssembly interface for wasm-fmt formatters"
-include = ["bridge.wit", "src/**", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
+include = ["bridge.wit", "canonical-abi.md", "src/**", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
 
 [features]
 guest = ["dep:wit-bindgen"]

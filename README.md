@@ -4,9 +4,9 @@ Bridge provides a shared WebAssembly ABI, formatter development kits, and a
 JavaScript host runtime for code formatters.
 
 It supports whole-file, range, and synchronous embedded-language formatting.
-Formatter configuration stays opaque to the ABI: each formatter defines its own
-encoding and decoding. Package versions are independent of the **Bridge ABI v1**
-wire version.
+Each formatter defines how to encode and decode its configuration bytes.
+The [shared WIT](wit/bridge.wit) defines the types and operations for all
+formatters. Its version is independent of the package release versions.
 
 ## Packages
 
@@ -20,11 +20,18 @@ wire version.
 | [@wasm-fmt/bindgen](bindgen/README.md) | JavaScript bindings generator for compiled formatters |
 
 See each package's README for installation, usage, and supported toolchains.
-The [ABI v1 specification](spec/v1.md) covers the existing TLV guests.
-The Rust and Go FDKs target the [shared WIT](wit/bridge.wit). Rebuild guests
-with the [component builder](component/README.md) before generating JS bindings.
-JavaScript consumes the core module directly. Wasmtime and other Component
-Model hosts can load the corresponding standalone component.
+
+## One formatter, two artifacts
+
+Build the guest with the Rust or Go FDK, or with the generated C bindings.
+The [component builder](component/README.md) produces a
+standalone `.component.wasm` for Component Model hosts such as Wasmtime and
+extracts its core `.wasm` for direct use by the JavaScript bindings. Bindgen
+validates and packages the pair. Each host loads only its own artifact.
+
+Read the [contract](wit/README.md) for formatter behavior and the
+[Canonical ABI walkthrough](wit/canonical-abi.md) for how strings, ranges and
+results cross the core Wasm boundary.
 
 ## Development
 

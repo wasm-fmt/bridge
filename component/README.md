@@ -44,9 +44,9 @@ this step to keep the two binaries paired. The build command needs no Node
 installation or JS descriptor. A reactor's `_initialize` runs on
 component instantiation and the JS bindings invoke it when loading the core.
 
-The input must expose the canonical functions generated for this WIT. Existing
-v1 TLV guests continue to work with the v1 runtime and need new guest bindings
-before they can be packaged as components.
+The input must implement the [Canonical ABI for this WIT](../wit/canonical-abi.md).
+Attaching metadata alone cannot adapt a module with a different calling
+convention.
 
 ## Regenerate the TinyGo guest bindings
 

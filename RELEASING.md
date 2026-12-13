@@ -15,12 +15,15 @@ Use one coordinated package version across:
 
 Pin `wasm-fmt-wit` in `[workspace.dependencies]` and the FDK's macro
 dependency in `fdk-rust/Cargo.toml` to the coordinated release.
-The WIT interface version changes independently of the Rust crates. Keep both Cargo lockfiles in
-sync. Private test-fixture package versions are not release versions.
+Keep both Cargo lockfiles in sync. Private test-fixture package versions are
+not release versions.
 
-Package versions and the wire ABI version are independent. A package release
-does not change `wasm_fmt_abi_version()`. Record breaking package API changes
-in the changelog; incompatible wire changes require an explicit ABI revision.
+Version the interface in [bridge.wit](wit/bridge.wit) independently of package
+releases. After updating the WIT, run `mise run generate:go` and commit the
+regenerated TinyGo bindings. Review the FDK mappings and the hand-written
+JavaScript host in `runtime/src/host.js` and `runtime/src/index.d.ts`.
+Rebuild guests and run conformance against both worlds. Record breaking
+changes in the changelog.
 
 ## Update versions
 

@@ -10,6 +10,9 @@ interface. Hosts can generate bindings once per supported interface version
 and reuse them across formatters. Each component is self-contained apart from
 its declared imports.
 
+The [Canonical ABI walkthrough](canonical-abi.md) traces one request from
+its WIT record to core Wasm arguments and back to a typed result.
+
 ## Contract
 
 - Treat configuration as formatter-defined bytes. Missing configuration and
