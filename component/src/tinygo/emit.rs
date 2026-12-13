@@ -13,6 +13,8 @@ use wit_bindgen_core::{
     },
 };
 
+use super::WorldAbi;
+
 #[derive(Default)]
 pub(super) struct FunctionBody {
     pub code: String,
@@ -44,12 +46,7 @@ struct Emitter<'a> {
 }
 
 impl FunctionBody {
-    pub fn generate(
-        resolve: &Resolve,
-        sizes: &SizeAlign,
-        func: &Function,
-        variant: AbiVariant,
-    ) -> Result<Self> {
+    pub fn generate(abi: &WorldAbi<'_>, func: &Function, variant: AbiVariant) -> Result<Self> {
         let import = variant == AbiVariant::GuestImport;
         let direction = if import {
             LiftLower::LowerArgsLiftResults
@@ -57,7 +54,7 @@ impl FunctionBody {
             LiftLower::LiftArgsLowerResults
         };
         let mut emitter = Emitter {
-            sizes,
+            sizes: &abi.sizes,
             import: import.then_some(func),
             body: Self::default(),
             parents: Vec::new(),
@@ -65,7 +62,15 @@ impl FunctionBody {
             edit_stride: None,
             error: None,
         };
-        abi::call(resolve, variant, direction, func, &mut emitter, false);
+        abi::call(
+            abi.resolve,
+            abi.world,
+            variant,
+            direction,
+            func,
+            &mut emitter,
+            false,
+        );
         if let Some(error) = emitter.error {
             return Err(error);
         }
@@ -165,7 +170,7 @@ impl Emitter<'_> {
             GetArg { nth } => {
                 let arg = match self.import {
                     None => format!("a{nth}"),
-                    Some(func) => match func.params[*nth].0.as_str() {
+                    Some(func) => match func.params[*nth].name.as_str() {
                         "source" => "req.Source".into(),
                         "filename" => "req.Filename".into(),
                         "line-width" => "req.LineWidth".into(),

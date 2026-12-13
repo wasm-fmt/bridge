@@ -5,7 +5,7 @@ use crate::contract;
 fn symbols_follow_the_wit_package() -> Result<()> {
     let (mut resolve, package) = contract()?;
     resolve.packages[package].name.version = Some("7.2.3".parse().unwrap());
-    let go = generate(&resolve, package)?;
+    let go = generate(&mut resolve, package)?;
     for name in [
         "[export]wasm-fmt:bridge/formatter@7.2.3 [resource-new]config",
         "wasm-fmt:bridge/formatter@7.2.3#[dtor]config",
@@ -26,7 +26,7 @@ fn reordered_records_change_flat_parameters_and_list_offsets() -> Result<()> {
             record.fields.reverse();
         }
     }
-    let go = generate(&resolve, package)?;
+    let go = generate(&mut resolve, package)?;
     assert!(go.contains("Source: argument(a10, a11)"));
     assert!(go.contains("End: binary.LittleEndian.Uint32(entry[0:])"));
     assert!(go.contains("Start: binary.LittleEndian.Uint32(entry[4:])"));
@@ -44,7 +44,7 @@ fn reordered_cases_change_both_lifted_and_lowered_tags() -> Result<()> {
             variant.cases.reverse();
         }
     }
-    let go = generate(&resolve, package)?;
+    let go = generate(&mut resolve, package)?;
     assert!(go.contains("case 0:\nvalue.registered = &a7"));
     assert!(go.contains("case 1:\nvalue.inline = argument(a7, a8)"));
     assert!(go.contains("payload := payload.Edits\nout[4] = 0"));
@@ -61,7 +61,7 @@ fn unknown_fdk_fields_are_reported_during_generation() -> Result<()> {
         panic!("expected a request record");
     };
     record.fields[0].name = "new-field".into();
-    let error = generate(&resolve, package).unwrap_err();
+    let error = generate(&mut resolve, package).unwrap_err();
     assert!(format!("{error:#}").contains("unsupported field request.new-field"));
     Ok(())
 }

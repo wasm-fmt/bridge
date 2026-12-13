@@ -20,14 +20,14 @@ fn main() -> Result<()> {
     if host {
         args.pop();
     }
-    let (resolve, package) = contract()?;
+    let (mut resolve, package) = contract()?;
     match args.as_slice() {
         [cmd, dir] if cmd == "c-bindings" => {
             let world = select_world(&resolve, package, host)?;
             let mut files = Files::default();
             wit_bindgen_c::Opts::default()
                 .build()
-                .generate(&resolve, world, &mut files)?;
+                .generate(&mut resolve, world, &mut files)?;
             fs::create_dir_all(dir)?;
             for (name, data) in files.iter() {
                 fs::write(Path::new(dir).join(name), data)?;
@@ -39,7 +39,7 @@ fn main() -> Result<()> {
                 [flag] if flag == "--check" => true,
                 _ => bail!("{USAGE}"),
             };
-            tinygo::write_bindings(&resolve, package, Path::new(dir), check)?;
+            tinygo::write_bindings(&mut resolve, package, Path::new(dir), check)?;
         }
         [cmd, input, output] if cmd == "build" && !host => {
             let output = Path::new(output);
@@ -86,13 +86,19 @@ fn encode(resolve: &Resolve, package: PackageId, mut module: Vec<u8>) -> Result<
     }
     let world = select_world(resolve, package, host)?;
     if !has_metadata {
-        wit_component::embed_component_metadata(&mut module, resolve, world, StringEncoding::UTF8)?;
+        wit_component::embed_component_metadata(
+            &mut module,
+            resolve,
+            world,
+            StringEncoding::UTF8,
+            false,
+        )?;
     }
     let component = ComponentEncoder::default()
         .module(&module)?
         .validate(true)
         .encode()?;
-    wit_component::targets(resolve, world, &component)?;
+    wit_component::targets(resolve, world, &component, false)?;
     Ok(component)
 }
 
@@ -155,10 +161,11 @@ mod tests {
                 &resolve,
                 world,
                 ManglingAndAbi::Legacy(LiftLowerAbi::Sync),
+                wit_component::IndexType::I32,
             );
             let component = encode(&resolve, package, core.clone())?;
             // Producers metadata may be appended by ComponentEncoder.
-            wit_component::targets(&resolve, world, &component)?;
+            wit_component::targets(&resolve, world, &component, false)?;
             let embedded = formatter_module(&resolve, package, &component)?;
             assert!(embedded.starts_with(&core));
             assert_eq!(
