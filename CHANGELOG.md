@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The `wasm-fmt-component` CLI builds a core Wasm module and a standalone
+  WebAssembly component from the same formatter. Install it with
+  `cargo install wasm-fmt-component --locked`. Bindgen verifies and copies
+  the pair automatically.
+  Existing Bridge v1 guests continue to work with the v1 JavaScript runtime.
+
 ## 0.0.1 - 2026-09-29
 
 - Declare Clippy in the Rust toolchain components so checks also run on fresh

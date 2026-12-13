@@ -11,8 +11,10 @@ export interface BindingsAsset {
 export interface BindingsConfig {
 	/** Filename prefix. Hyphenated names use a hyphen before each target suffix. */
 	name: string;
-	/** Compiled Bridge guest input path. */
+	/** Core Wasm path. Canonical guests require a sibling <stem>.component.wasm. */
 	wasm: string;
+	/** Ship the canonical JS host and its license for direct browser imports. */
+	bundleRuntime?: boolean;
 	/** Copied Wasm filename; defaults to the input basename. */
 	wasmFile?: string;
 	/** Module whose default export is a formatter adapter. */
@@ -47,7 +49,7 @@ export interface GenerateBindingsResult {
 	outDir: string;
 	/** Absolute paths copied or generated during this call. */
 	files: readonly string[];
-	/** Inspected `wasm_fmt_*` formatter endpoint exports. */
+	/** Inspected formatter endpoint exports. */
 	endpoints: readonly string[];
 	/** Public function exports discovered from the formatter adapter. */
 	exports: readonly string[];

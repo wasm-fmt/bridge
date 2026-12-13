@@ -16,8 +16,8 @@ JavaScript host runtime for loading and calling formatters that implement the wa
 
 For [canonical guests](../component/README.md), import
 `createBridgeHost` from `@wasm-fmt/runtime/canonical`. Pass its imports to
-`WebAssembly.Instance` and use that same host's `createRuntime`. The runtime
-handles resource ownership,
+`WebAssembly.Instance` and use that same host's `createRuntime`. Bindgen
+selects this entry automatically. The runtime handles resource ownership,
 post-return cleanup and synchronous callbacks. Only the core is loaded by JS.
 
 The default export path continues to serve ABI v1 guests.

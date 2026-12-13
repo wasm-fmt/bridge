@@ -143,13 +143,44 @@ Web and Vite entry points use live bindings that are replaced during
 initialization. There is no descriptor lookup, API-key discovery, `Proxy`,
 rest-argument forwarding, or adapter cache lookup on the formatting hot path.
 
-Bindgen validates that the Wasm module has zero imports or the complete, typed embedded host import group, all Bridge core
+For v1, bindgen validates that the Wasm module has zero imports or the complete, typed embedded host import group, all Bridge core
 exports, and at least one formatter endpoint. It checks the exact signatures of
 all core exports, formatter endpoints, and the selected initializer before
 writing files. Its binary inspector supports core function/value types and
 rejects GC type declarations and typed references. It also generates the Wasm
 declaration file from actual exports and automatically invokes TinyGo's
 `_initialize` export when present.
+
+## Canonical guests and components
+
+Compile the guest for the [shared WIT](../wit/bridge.wit) and run the
+[component builder](../component/README.md) first.
+Specify the core path once. Bindgen requires the sibling component for every
+canonical core.
+
+```js
+export default {
+	name: "example",
+	wasm: "build/example.wasm",
+	adapter: "bindings/adapter.js",
+	types: { main: "bindings/example.d.ts" },
+};
+```
+
+Bindgen recognizes a canonical core by its format export. It checks the
+resource imports, optional embedded host callback, memory and function
+signatures. For `build/example.wasm`, it checks that the adjacent
+`build/example.component.wasm` contains exactly one byte-identical copy of
+the core before cleaning or writing output. The component builder
+performs full component and WIT validation. Add `"./wasm": "./example.wasm"`
+and `"./component": "./example.component.wasm"` to the package's exports.
+These two subpaths resolve to binary assets. No per-package WIT is needed.
+
+The generated factory imports `@wasm-fmt/runtime/canonical`, instantiates
+the core, then calls the formatter author's adapter. For standalone browser
+packages, set `bundleRuntime: true` to copy the canonical host
+and its MIT license alongside the bindings. Include both files in the package.
+Canonical bundler entries use source-phase imports to provide resource hooks.
 
 ## Independent instances and recovery
 
@@ -199,4 +230,4 @@ fallback is generated for the bundler target. Import-free bundler entries keep
 their direct Wasm import. Web/Vite initialization retries create fresh bindings.
 
 Bindgen depends on the coordinated runtime version for disposable build-time
-instances. Generated packages also need their normal runtime dependency.
+instances. Generated packages using the shared host also need their normal runtime dependency.
