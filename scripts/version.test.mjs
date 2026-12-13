@@ -11,12 +11,13 @@ test("coordinated bump preserves external dependencies and private fixture versi
 	const updated = (path) => plan.changes.get(path) ?? read(path);
 	assert.equal(planVersion(updated).current, "1.2.3-rc.1");
 	assert.equal(JSON.parse(updated("bindgen/package.json")).dependencies["@wasm-fmt/runtime"], "1.2.3-rc.1");
+	assert.match(updated("Cargo.toml"), /wasm-fmt-wit = \{ version = "=1.2.3-rc.1"/);
 	assert.match(updated("fdk-rust/Cargo.toml"), /version = "=1.2.3-rc.1"/);
 	assert.equal(updated("wit/bridge.wit"), read("wit/bridge.wit"));
 	assert.match(updated("conformance/guests/go/go.mod"), /fdk-go v1.2.3-rc.1/);
 	for (const path of ["Cargo.lock", "fdk-rust/tests/fixtures/Cargo.lock"]) {
 		const unrelated = (text) => text.split("[[package]]").filter((block) =>
-			!/^\s*name = "(?:wasm-fmt-fdk|wasm-fmt-fdk-macros|bridge-conformance-rust|wasm-fmt-wit)"/.test(block));
+			!/^\s*name = "(?:wasm-fmt-fdk|wasm-fmt-fdk-macros|bridge-conformance-rust|wasm-fmt-component|wasm-fmt-wit)"/.test(block));
 		assert.deepEqual(unrelated(updated(path)), unrelated(read(path)));
 	}
 	assert.equal(updated("conformance/package.json"), read("conformance/package.json"));
@@ -35,11 +36,11 @@ test("reject unsupported versions and inconsistent files before producing an edi
 	for (const version of ["v1.0.0", "01.0.0", "1.0", "1.0.0-01", "1.0.0+build", "2.0.0", "--unknown"]) {
 		assert.throws(() => planVersion(read, version));
 	}
-	for (const path of planVersion(read).changes.keys()) {
-		if (path === "Cargo.toml") continue;
-		// Replace the actual current version so this test also works after a release bump.
-		const current = planVersion(read).current;
-		const drifted = (file) => file === path ? read(file).replaceAll(current, "9.9.9") : read(file);
+	const { current, changes } = planVersion(read);
+	for (const path of changes.keys()) {
+		// Drift the WIT pin without changing the workspace version.
+		const prefix = path === "Cargo.toml" ? "=" : "";
+		const drifted = (file) => file === path ? read(file).replaceAll(prefix + current, prefix + "9.9.9") : read(file);
 		assert.throws(() => planVersion(drifted, "1.2.3"), /differs|expected/);
 	}
 });

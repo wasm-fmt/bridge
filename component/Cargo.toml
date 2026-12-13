@@ -1,0 +1,23 @@
+[package]
+name = "wasm-fmt-component"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Build wasm-fmt core modules and standalone WebAssembly components"
+readme = "README.md"
+keywords = ["formatter", "formatting", "wasm", "webassembly"]
+categories = ["command-line-utilities", "development-tools", "wasm"]
+include = ["src/**", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
+
+[dependencies]
+anyhow = "1"
+wasmparser = "0.244"
+wasm-fmt-wit.workspace = true
+wit-bindgen-c = "0.51"
+wit-bindgen-core = "0.51"
+wit-component = "0.244"
+
+[dev-dependencies]
+wit-component = { version = "0.244", features = ["dummy-module"] }
