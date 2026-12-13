@@ -13,7 +13,7 @@ include = ["src/**", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
 
 [dependencies]
 anyhow = "1"
-wasmparser = "0.244"
+wasmparser = "0.264"
 wasm-fmt-wit.workspace = true
 wit-bindgen-c = "0.51"
 wit-bindgen-core = "0.51"
