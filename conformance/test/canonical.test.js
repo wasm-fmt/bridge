@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { generateBindings } from "../../bindgen/src/index.js";
-import { createBridgeHost } from "../../runtime/src/canonical.js";
+import { createBridgeHost } from "../../runtime/src/index.js";
 
 const artifact = (name) => fileURLToPath(new URL("../artifacts/" + name, import.meta.url));
 const core = await readFile(artifact("rust-host.wasm"));
@@ -92,7 +92,7 @@ test("absent and empty ranges are distinct, edits use original UTF-8 offsets", (
 
 test("synchronous callbacks recover from user errors and release large replies", () => {
   const { runtime, memory } = instance();
-  const call = (onFormatEmbedded) => runtime.invoke("format", "x", { filename: "embedded", onFormatEmbedded });
+  const call = (onFormatEmbedded) => runtime.invoke({ source: "x", filename: "embedded", onFormatEmbedded });
   assert.equal(call(), "x");
   assert.equal(call(() => ""), "");
   assert.equal(call(({ source, filename, lineWidth }) => {
@@ -113,7 +113,7 @@ test("a trap retires only the failing instance", () => {
   const { runtime: parent } = instance();
   const { runtime: child } = instance();
   const config = child.createConfig("a");
-  assert.throws(() => parent.invoke("format", "x", {
+  assert.throws(() => parent.invoke({ source: "x",
     filename: "embedded",
     onFormatEmbedded: () => child.format("x", "trap"),
   }));

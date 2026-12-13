@@ -28,10 +28,6 @@
 		".": {
 			"types": "./src/index.d.ts",
 			"default": "./src/index.js"
-		},
-		"./canonical": {
-			"types": "./src/canonical.d.ts",
-			"default": "./src/canonical.js"
 		}
 	},
 	"scripts": {

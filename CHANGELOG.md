@@ -11,7 +11,9 @@
   WebAssembly component from the same formatter. Install it with
   `cargo install wasm-fmt-component --locked`. Bindgen verifies and copies
   the pair automatically.
-  Existing Bridge v1 guests continue to work with the v1 JavaScript runtime.
+- Import `createBridgeHost` and `createFormatterContext` from `@wasm-fmt/runtime`.
+  Pass a single request object to `runtime.invoke`. Rebuild any TLV guests
+  with the current FDK before generating bindings.
 
 ## 0.0.1 - 2026-09-29
 

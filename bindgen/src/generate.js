@@ -1,4 +1,4 @@
-import { createBridgeHost } from "@wasm-fmt/runtime/canonical";
+import { createBridgeHost } from "@wasm-fmt/runtime";
 import { exportsABI, inspectCanonical, validateSignatures, verifyPair } from "./canonical.js";
 import { cp, lstat, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
@@ -171,9 +171,9 @@ function normalizeConfig(input, baseDir) {
 	if (input.bundleRuntime !== undefined && typeof input.bundleRuntime !== "boolean") {
 		throw new TypeError("bundleRuntime must be a boolean");
 	}
-	let runtime = "@wasm-fmt/runtime/canonical";
+	let runtime = "@wasm-fmt/runtime";
 	if (input.bundleRuntime) {
-		const source = import.meta.resolve("@wasm-fmt/runtime/canonical");
+		const source = new URL("./host.js", import.meta.resolve("@wasm-fmt/runtime"));
 		const file = `${prefix}runtime.js`;
 		assets.push({ from: fileURLToPath(source), to: file });
 		assets.push({ from: fileURLToPath(new URL("../LICENSE-MIT", source)), to: "LICENSE-Bridge.txt" });
@@ -238,7 +238,7 @@ async function loadAdapter(adapter) {
  * Calls the formatter adapter against a disposable build-time instance and
  * uses its enumerable own function properties as the package's public API.
  *
- * @param {{ create(wasm: WebAssembly.Exports, host: import("@wasm-fmt/runtime/canonical").BridgeHost): unknown }} adapter
+ * @param {{ create(wasm: WebAssembly.Exports, host: import("@wasm-fmt/runtime").BridgeHost): unknown }} adapter
  * @param {WebAssembly.Module} module
  * @param {string | undefined} initialize
  * @param {string} adapterPath

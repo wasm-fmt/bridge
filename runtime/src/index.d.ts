@@ -1,15 +1,14 @@
-export interface BridgeExports {
-	[name: string]: unknown;
+export declare const FORMATTER: "wasm-fmt:bridge/formatter@0.2.0";
+export declare const HOST: "wasm-fmt:bridge/host@0.2.0";
+
+export interface BridgeExports extends WebAssembly.Exports {
 	memory: WebAssembly.Memory;
-	wasm_fmt_abi_version(): number;
-	wasm_fmt_alloc(size: number): number;
-	wasm_fmt_reset(): void;
-	wasm_fmt_register_config(id: number, ptr: number, len: number): 1 | 3;
-	wasm_fmt_release_config(id: number): void;
-	wasm_fmt_format?(ptr: number, len: number): 0 | 1 | 2 | 3;
-	wasm_fmt_format_range?(ptr: number, len: number): 0 | 1 | 2 | 3;
-	wasm_fmt_output(): number;
-	wasm_fmt_error(): number;
+	cabi_realloc(oldPtr: number, oldSize: number, align: number, size: number): number;
+	"wasm-fmt:bridge/formatter@0.2.0#format"(...args: number[]): number;
+	"wasm-fmt:bridge/formatter@0.2.0#register-config"(data: number, length: number): number;
+	"wasm-fmt:bridge/formatter@0.2.0#[dtor]config"(rep: number): void;
+	"cabi_post_wasm-fmt:bridge/formatter@0.2.0#format"(result: number): void;
+	"cabi_post_wasm-fmt:bridge/formatter@0.2.0#register-config"(result: number): void;
 }
 
 declare const configHandleBrand: unique symbol;
@@ -43,12 +42,14 @@ export interface BridgeHost {
 	createRuntime(wasm: BridgeExports, options?: RuntimeOptions): FormatterRuntime;
 }
 
+/** Attach one host to each core instance. A trap retires its resources. */
 export function createBridgeHost(): BridgeHost;
 
-export interface InvokeOptions {
+export interface FormatRequest {
+	readonly source: string;
 	readonly onFormatEmbedded?: EmbeddedFormatter;
 	readonly filename?: string;
-	readonly config?: unknown | symbol;
+	readonly config?: unknown;
 	readonly ranges?: readonly TextRange[];
 }
 
@@ -66,13 +67,10 @@ export interface FormatterRuntime {
 		filenameOrConfig?: string | FormatConfig,
 		config?: unknown,
 	): string;
-	invoke(endpoint: string, source: string, options?: InvokeOptions): string;
+	invoke(request: FormatRequest): string;
 	createConfig(config?: unknown): symbol;
 	releaseConfig(handle: symbol): void;
 }
-
-/** Exclusively owns the guest; a trap or malformed response permanently retires it. */
-export function createBridgeRuntime(wasm: BridgeExports, options?: RuntimeOptions): FormatterRuntime;
 
 export interface ContextFormatRequest extends EmbeddedFormatRequest {
 	readonly onFormatEmbedded: EmbeddedFormatter;

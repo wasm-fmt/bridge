@@ -5,8 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { generateBindings } from "../../bindgen/src/index.js";
 import test from "node:test";
-import { createFormatterContext } from "../../runtime/src/index.js";
-import { createBridgeHost } from "../../runtime/src/canonical.js";
+import { createBridgeHost, createFormatterContext } from "../../runtime/src/index.js";
 
 const guests = ["rust", "go"];
 
@@ -20,7 +19,7 @@ async function load(name) {
 	wasm._initialize?.();
 	const runtime = host.createRuntime(wasm, { encodeConfig: (x) => new TextEncoder().encode(x) });
 	const invoke = (source, onFormatEmbedded, config) =>
-		runtime.invoke("format", source, { filename: "embedded", onFormatEmbedded, config });
+		runtime.invoke({ source, filename: "embedded", onFormatEmbedded, config });
 	return { runtime, wasm, invoke };
 }
 
@@ -117,7 +116,7 @@ for (const name of guests) {
 			create(wasm, host) {
 				const runtime = host.createRuntime(wasm, { encodeConfig: value => new TextEncoder().encode(value) });
 				return {
-					format: (source, config) => runtime.invoke("format", source, { filename: "embedded", config }),
+					format: (source, config) => runtime.invoke({ source, filename: "embedded", config }),
 					createConfig: value => runtime.createConfig(value),
 				};
 			}

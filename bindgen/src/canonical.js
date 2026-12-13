@@ -1,4 +1,4 @@
-import { FORMATTER as api, HOST as embedded } from "@wasm-fmt/runtime/canonical";
+import { FORMATTER as api, HOST as embedded } from "@wasm-fmt/runtime";
 
 const resources = "[export]" + api;
 

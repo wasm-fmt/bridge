@@ -2,97 +2,70 @@
 
 ## Installation and support
 
-Requires Node.js **26.10.0** or newer when used with Node. Install from npm:
+Use Node.js **26.10.0** or newer for Node applications.
 
 ```sh
 npm install @wasm-fmt/runtime
 ```
 
-The runtime uses standard WebAssembly and Web APIs. Browser, Bun, and Deno
-version support has not yet been qualified; generated platform entry points
-do not establish a tested platform support matrix.
+The JavaScript host uses the wasm32 Canonical ABI defined by the
+[formatter WIT](../wit/bridge.wit). It instantiates the core Wasm file.
+Component hosts can load the matching standalone component separately.
 
-JavaScript host runtime for loading and calling formatters that implement the wasm-fmt Bridge ABI.
+## Calling a formatter
 
-For [canonical guests](../component/README.md), import
-`createBridgeHost` from `@wasm-fmt/runtime/canonical`. Pass its imports to
-`WebAssembly.Instance` and use that same host's `createRuntime`. Bindgen
-selects this entry automatically. The runtime handles resource ownership,
-post-return cleanup and synchronous callbacks. Only the core is loaded by JS.
+Generated packages already create the host and run the initializer. For a
+direct call, attach one host to each instance. The formatter chooses how to
+encode configuration. This example assumes UTF-8 JSON.
 
-The default export path continues to serve ABI v1 guests.
-Formatter packages provide their own configuration encoder and use this package for TLV requests,
-WebAssembly memory access, status handling, partial-update edit application, and registered
-configuration lifecycles.
+```js
+import { createBridgeHost } from "@wasm-fmt/runtime";
 
-Formatter-owned JavaScript adapters default-export a `FormatterAdapter<Api>`.
-For checked JavaScript, annotate the local API object with the formatter's
-handwritten public declaration module as well; this supplies contextual
-parameter types and rejects missing or extra public values. Public declaration
-modules used this way must expose functions only. Bindgen discovers the
-enumerable own function properties at build time, and generated entries call
-the adapter once per Wasm instance.
+const host = createBridgeHost();
+const module = await WebAssembly.compile(bytes);
+const { exports } = new WebAssembly.Instance(module, host.imports);
+exports._initialize?.();
+const runtime = host.createRuntime(exports, {
+  encodeConfig: (value) => new TextEncoder().encode(JSON.stringify(value)),
+});
 
-Formatter declarations can brand instance-local configuration handles without
-declaring their own runtime value:
+const handle = runtime.createConfig(options);
+try {
+  const output = runtime.invoke({ source, filename, config: handle, ranges });
+  console.log(output);
+} finally {
+  runtime.releaseConfig(handle);
+}
+```
+
+`invoke` takes a single request. The optional `onFormatEmbedded` callback
+belongs to this call and stays on the host. The other fields match the WIT
+request. Use `format(source, filename?, config?)` for whole files or
+`formatRanges(source, ranges, filename?, config?)` to pass ranges directly.
+With either helper you can supply an options object or handle in place of
+the filename.
+
+Ranges use half-open UTF-8 byte offsets. Omitted ranges select the whole file.
+An empty list explicitly requests zero ranges. The runtime validates the
+boundaries before calling Wasm and applies ordered edits to the original
+source. It preserves the distinction between no replacement and an empty
+replacement in embedded calls.
+
+## Configuration and lifetime
+
+The adapter's `encodeConfig` returns a `Uint8Array`. Inline bytes are passed
+on each call. `createConfig` registers bytes once and returns an instance-local
+symbol. Borrow it in subsequent requests and drop it with `releaseConfig`
+when finished. Adapters can brand the handle in their public declarations.
 
 ```ts
 import type { ConfigHandle as BridgeConfigHandle } from "@wasm-fmt/runtime";
-export type ConfigHandle = BridgeConfigHandle<"example_fmt">;
+export type ConfigHandle = BridgeConfigHandle<"example">;
 ```
 
-The runtime exposes three formatting entry points:
-
-```js
-const runtime = createBridgeRuntime(wasm, { encodeConfig });
-
-runtime.format(source, filename, config);
-runtime.formatRanges(source, [{ start: 0, end: 12 }], filename, config);
-runtime.invoke("format_embedded", source, {
-	filename,
-	config,
-	ranges: [{ start: 0, end: 12 }],
-});
-```
-
-`format()` invokes the conventional `wasm_fmt_format` endpoint without a
-`ranges` field. `formatRanges()` always sends a `ranges` field, including for an
-empty array. It prefers `wasm_fmt_format_range` and falls back to
-`wasm_fmt_format` when the specialized endpoint is absent.
-
-`invoke()` calls any formatter endpoint exported as `wasm_fmt_<name>`. Endpoint
-names are ASCII identifiers; Bridge core exports such as `alloc`, `reset`, and
-`output` cannot be invoked through this API. All three methods return the final
-string after handling unchanged, full-update, or partial-update results.
-
-Ranges use half-open UTF-8 byte offsets into `source`. The runtime validates
-every boundary before calling Wasm. Input ranges preserve wire order and may
-overlap, repeat, or be out of order.
-
-`createConfig()` eagerly validates and registers reusable configuration.
-Invalid configuration throws without creating a handle. Handles are local to
-one instance and must be released explicitly when no longer needed.
-
-A runtime exclusively owns its guest. Creating a second runtime for the same
-memory is rejected, including through an alias of the exports object. After
-binding, do not call guest exports directly. Each adapter must create exactly
-one runtime and bind all its public functions to it. Instances use unshared
-memory, only the optional embedded host imports, and synchronous calls without
-reentrancy into the same instance. Config encoders
-must not call back into the runtime.
-
-A trap, invalid guest memory response, unknown status, or malformed output
-permanently retires the runtime and its config handles. No further guest
-operations are attempted, including reset. To recover, use the generated
-`<name>_factory.js` entry to create an independent replacement, or instantiate
-and attach a new guest directly. Normal formatter errors (status `3`) and
-preflight input errors leave
-the instance usable. The allocation/write/call/read sequence is one transaction;
-only a normal response is followed by reset.
-
-## License
-
-Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+Calls are synchronous and non-reentrant. A formatter diagnostic leaves the
+instance usable. After a trap or invalid guest result discard that instance
+and its handles. Use the generated `/factory` entry to create a replacement.
 
 ## Composing formatters
 
@@ -141,19 +114,6 @@ throws. Promises are not supported. The handler applies any width hint to the
 target formatter's options; context does not merge opaque configs or reinterpret
 config handles.
 
-## Instantiating a guest with host imports
+## License
 
-```js
-import { createBridgeHost } from "@wasm-fmt/runtime";
-const host = createBridgeHost();
-const instance = new WebAssembly.Instance(module, host.imports);
-instance.exports._initialize?.();
-const runtime = host.createRuntime(instance.exports, { encodeConfig });
-```
-
-Create one host per instance. `createRuntime` binds it exactly once. Imports
-cannot be called during initialization or outside an active format endpoint.
-Generated loaders perform this wiring automatically and pass the host to
-`adapter.create(wasm, host)`. `createBridgeRuntime(wasm, options)` remains a
-convenience for import-free guests. Do not attach that independent convenience
-runtime to a guest instantiated with another host's imports.
+Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.

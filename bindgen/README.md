@@ -166,7 +166,7 @@ performs full component and WIT validation. Add `"./wasm": "./example.wasm"`
 and `"./component": "./example.component.wasm"` to the package's exports.
 These two subpaths resolve to binary assets. No per-package WIT is needed.
 
-The generated factory imports `@wasm-fmt/runtime/canonical`, instantiates
+The generated factory imports `@wasm-fmt/runtime`, instantiates
 the core, then calls the formatter author's adapter. For standalone browser
 packages, set `bundleRuntime: true` to copy the canonical host
 and its MIT license alongside the bindings. Include both files in the package.
