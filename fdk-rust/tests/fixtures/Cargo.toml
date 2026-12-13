@@ -1,6 +1,6 @@
 [workspace]
 members = [
-    "conflicting-guest-declaration",
+    "invalid-endpoint",
     "multiple-config-types",
     "undeclared-endpoint-config",
 ]

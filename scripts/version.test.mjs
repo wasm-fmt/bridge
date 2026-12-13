@@ -12,7 +12,7 @@ test("coordinated bump preserves external dependencies and private fixture versi
 	assert.equal(planVersion(updated).current, "1.2.3-rc.1");
 	assert.equal(JSON.parse(updated("bindgen/package.json")).dependencies["@wasm-fmt/runtime"], "1.2.3-rc.1");
 	assert.match(updated("Cargo.toml"), /wasm-fmt-wit = \{ version = "=1.2.3-rc.1"/);
-	assert.match(updated("fdk-rust/Cargo.toml"), /version = "=1.2.3-rc.1"/);
+	assert.match(updated("fdk-rust/Cargo.toml"), /wasm-fmt-fdk-macros = \{ version = "=1.2.3-rc.1"/);
 	assert.equal(updated("wit/bridge.wit"), read("wit/bridge.wit"));
 	assert.match(updated("conformance/guests/go/go.mod"), /fdk-go v1.2.3-rc.1/);
 	for (const path of ["Cargo.lock", "fdk-rust/tests/fixtures/Cargo.lock"]) {

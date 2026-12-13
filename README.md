@@ -20,8 +20,11 @@ wire version.
 | [@wasm-fmt/bindgen](bindgen/README.md) | JavaScript bindings generator for compiled formatters |
 
 See each package's README for installation, usage, and supported toolchains.
-The [ABI specification](spec/v1.md) defines the wire format and instance ownership
-contract.
+The [ABI v1 specification](spec/v1.md) covers the existing TLV guests.
+The Rust FDK targets the [shared WIT](wit/bridge.wit). Rebuild Rust guests
+with the [component builder](component/README.md) before generating JS bindings.
+JavaScript consumes the core module directly. Wasmtime and other Component
+Model hosts can load the corresponding standalone component.
 
 ## Development
 

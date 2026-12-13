@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
+import { createBridgeHost } from "../../runtime/src/canonical.js";
 import { createBridgeRuntime } from "../../runtime/src/index.js";
 
 const encoder = new TextEncoder();
-const guestNames = ["rust", "go"];
+const v1Guests = ["go"];
+const componentGuest = "rust";
 const requiredFunctionExports = [
   "wasm_fmt_abi_version",
   "wasm_fmt_alloc",
@@ -17,7 +19,7 @@ const requiredFunctionExports = [
   "wasm_fmt_error",
 ];
 
-for (const guestName of guestNames) {
+for (const guestName of [...v1Guests, componentGuest]) {
   test(`${guestName} guest implements partial updates`, async () => {
     const { runtime } = await loadGuest(guestName);
 
@@ -28,13 +30,6 @@ for (const guestName of guestNames) {
     assert.equal(runtime.format("ab", "same-position-insertions"), "aXYb");
     assert.equal(runtime.format("same", "empty"), "same");
     assert.equal(runtime.format("a💩b", "unicode"), "a猫b");
-
-    const exports = await loadGuestExports(guestName);
-    assert.equal(invokeFormat(exports, "same", "empty"), 2);
-    assert.equal(invokeFormat(exports, "same", "unchanged"), 0);
-    assert.equal(invokeFormat(exports, "same", "identical-full"), 1);
-    assert.equal(invokeFormat(exports, "same", "error"), 3);
-    assert.equal(invokeFormat(exports, "a💩b", "invalid-unicode-boundary"), 3);
   });
 
   test(`${guestName} guest preserves explicit full, unchanged, and error results`, async () => {
@@ -81,29 +76,6 @@ for (const guestName of guestNames) {
       () => runtime.format("body", "config", new Uint8Array([0xff])),
       /config must be valid UTF-8/,
     );
-
-    const exports = await loadGuestExports(guestName);
-    const rawConfigId = 41;
-    assert.equal(registerConfig(exports, rawConfigId, encoder.encode("raw:")), 1);
-    assert.equal(registerConfig(exports, rawConfigId, encoder.encode("replacement:")), 3);
-    const request = encodeRequest("body", "config", undefined, rawConfigId);
-    const requestPtr = exports.wasm_fmt_alloc(request.length);
-    new Uint8Array(exports.memory.buffer, requestPtr, request.length).set(request);
-    assert.equal(exports.wasm_fmt_format(requestPtr, request.length), 1);
-    const resultPtr = exports.wasm_fmt_output();
-    const resultLength = new DataView(exports.memory.buffer).getUint32(resultPtr, true);
-    const resultBytes = new Uint8Array(exports.memory.buffer, resultPtr + 4, resultLength);
-    assert.equal(new TextDecoder().decode(resultBytes), "raw:body");
-    exports.wasm_fmt_reset();
-    exports.wasm_fmt_release_config(rawConfigId);
-    assert.equal(
-      invokeEndpoint(
-        exports,
-        exports.wasm_fmt_format,
-        encodeRequest("body", "config", undefined, rawConfigId),
-      ),
-      3,
-    );
   });
 
   test(`${guestName} guest reclaims transient memory while retaining live configs`, async () => {
@@ -118,18 +90,6 @@ for (const guestName of guestNames) {
     assert.ok(exports.memory.buffer.byteLength < 16 * 1024 * 1024);
     assert.equal(runtime.format("body", "config", handle), "kept:body");
     runtime.releaseConfig(handle);
-  });
-
-  test(`${guestName} guest requires a complete, single-use input allocation`, async () => {
-    const exports = await loadGuestExports(guestName);
-    const ptr = exports.wasm_fmt_alloc(8);
-    assert.throws(() => exports.wasm_fmt_format(ptr + 1, 8), WebAssembly.RuntimeError);
-
-    const emptyGuest = await loadGuestExports(guestName);
-    const emptyPtr = emptyGuest.wasm_fmt_alloc(0);
-    assert.equal(emptyPtr, 0);
-    assert.equal(emptyGuest.wasm_fmt_register_config(1, emptyPtr, 0), 1);
-    assert.throws(() => emptyGuest.wasm_fmt_register_config(2, emptyPtr, 0), WebAssembly.RuntimeError);
   });
 
   test(`${guestName} guest accepts missing, empty, and arbitrary ranges`, async () => {
@@ -165,13 +125,58 @@ for (const guestName of guestNames) {
       "Xbcdef",
     );
   });
+}
+
+for (const guestName of v1Guests) {
+  test(`${guestName} v1 guest exposes distinct result statuses`, async () => {
+    const exports = await loadGuestExports(guestName);
+    assert.equal(invokeFormat(exports, "same", "empty"), 2);
+    assert.equal(invokeFormat(exports, "same", "unchanged"), 0);
+    assert.equal(invokeFormat(exports, "same", "identical-full"), 1);
+    assert.equal(invokeFormat(exports, "same", "error"), 3);
+    assert.equal(invokeFormat(exports, "a💩b", "invalid-unicode-boundary"), 3);
+  });
+
+  test(`${guestName} v1 guest rejects duplicate config IDs and released handles`, async () => {
+    const exports = await loadGuestExports(guestName);
+    const rawConfigId = 41;
+    assert.equal(registerConfig(exports, rawConfigId, encoder.encode("raw:")), 1);
+    assert.equal(registerConfig(exports, rawConfigId, encoder.encode("replacement:")), 3);
+    const request = encodeRequest("body", "config", undefined, rawConfigId);
+    const requestPtr = exports.wasm_fmt_alloc(request.length);
+    new Uint8Array(exports.memory.buffer, requestPtr, request.length).set(request);
+    assert.equal(exports.wasm_fmt_format(requestPtr, request.length), 1);
+    const resultPtr = exports.wasm_fmt_output();
+    const resultLength = new DataView(exports.memory.buffer).getUint32(resultPtr, true);
+    const resultBytes = new Uint8Array(exports.memory.buffer, resultPtr + 4, resultLength);
+    assert.equal(new TextDecoder().decode(resultBytes), "raw:body");
+    exports.wasm_fmt_reset();
+    exports.wasm_fmt_release_config(rawConfigId);
+    assert.equal(
+      invokeEndpoint(
+        exports,
+        exports.wasm_fmt_format,
+        encodeRequest("body", "config", undefined, rawConfigId),
+      ),
+      3,
+    );
+  });
+
+  test(`${guestName} guest requires a complete, single-use input allocation`, async () => {
+    const exports = await loadGuestExports(guestName);
+    const ptr = exports.wasm_fmt_alloc(8);
+    assert.throws(() => exports.wasm_fmt_format(ptr + 1, 8), WebAssembly.RuntimeError);
+
+    const emptyGuest = await loadGuestExports(guestName);
+    const emptyPtr = emptyGuest.wasm_fmt_alloc(0);
+    assert.equal(emptyPtr, 0);
+    assert.equal(emptyGuest.wasm_fmt_register_config(1, emptyPtr, 0), 1);
+    assert.throws(() => emptyGuest.wasm_fmt_register_config(2, emptyPtr, 0), WebAssembly.RuntimeError);
+  });
 
   test(`${guestName} guest rejects malformed range wire payloads`, async () => {
     const exports = await loadGuestExports(guestName);
-    const endpoint =
-      guestName === "rust"
-        ? exports.wasm_fmt_format_range
-        : exports.wasm_fmt_format;
+    const endpoint = exports.wasm_fmt_format;
 
     assert.equal(
       invokeEndpoint(
@@ -203,31 +208,6 @@ for (const guestName of guestNames) {
     );
   });
 
-  if (guestName === "rust") {
-    test("Rust guest exposes independent formatter endpoints", async () => {
-      const { runtime } = await loadGuest(guestName);
-
-      assert.equal(
-        runtime.invoke("format_range", "abcdef", {
-          ranges: [{ start: 2, end: 4 }],
-        }),
-        "ranges:one:2-4",
-      );
-      assert.throws(
-        () => runtime.invoke("format_range", "abcdef"),
-        /requires ranges|ranges.*required|required.*ranges/i,
-      );
-      assert.throws(
-        () =>
-          runtime.invoke("format", "abcdef", {
-            filename: "full",
-            ranges: [{ start: 0, end: 1 }],
-          }),
-        /does not accept ranges|ranges/i,
-      );
-    });
-  }
-
   test(`${guestName} guest has the complete import-free ABI`, async () => {
     const bytes = await readFile(
       new URL(`../artifacts/${guestName}.wasm`, import.meta.url),
@@ -240,10 +220,7 @@ for (const guestName of guestNames) {
       moduleExports.find(({ name }) => name === "memory"),
       { name: "memory", kind: "memory" },
     );
-    const expectedExports =
-      guestName === "rust"
-        ? [...requiredFunctionExports, "wasm_fmt_format_range"]
-        : requiredFunctionExports;
+    const expectedExports = requiredFunctionExports;
 
     assert.deepEqual(
       moduleExports
@@ -267,13 +244,15 @@ async function loadGuestExports(guestName) {
 }
 
 async function loadGuest(guestName) {
+  const options = { encodeConfig: encodeConformanceConfig };
+  if (guestName === componentGuest) {
+    const bytes = await readFile(new URL(`../artifacts/${guestName}.wasm`, import.meta.url));
+    const host = createBridgeHost();
+    const { instance: { exports } } = await WebAssembly.instantiate(bytes, host.imports);
+    return { exports, runtime: host.createRuntime(exports, options) };
+  }
   const exports = await loadGuestExports(guestName);
-  return {
-    exports,
-    runtime: createBridgeRuntime(exports, {
-      encodeConfig: encodeConformanceConfig,
-    }),
-  };
+  return { exports, runtime: createBridgeRuntime(exports, options) };
 }
 
 function encodeConformanceConfig(config) {

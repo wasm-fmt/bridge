@@ -10,8 +10,7 @@ use syn::{
 ///
 /// This attribute never implements `bridge::Config` or chooses an encoding.
 /// The annotated type must provide that implementation explicitly. It also
-/// emits the typed registered-config store and config lifecycle exports for
-/// the guest, so it may appear only once in a final Wasm guest.
+/// marks the concrete type stored in a configuration resource.
 #[proc_macro_attribute]
 pub fn config(args: TokenStream, input: TokenStream) -> TokenStream {
     let args = TokenStream2::from(args);
@@ -26,7 +25,7 @@ pub fn config(args: TokenStream, input: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Exports a typed formatter endpoint as `wasm_fmt_<function_name>`.
+/// Declares a typed formatter endpoint for the shared WIT interface.
 ///
 /// Parameters may appear in any order. Their conventional names determine
 /// their Bridge request fields:
@@ -41,7 +40,8 @@ pub fn config(args: TokenStream, input: TokenStream) -> TokenStream {
 ///
 /// The return value must implement `bridge::IntoFormatResult`.
 ///
-/// Multiple annotated functions may coexist and share the FDK's core ABI state.
+/// A Wasm guest exports `format`. If the same module declares `format_range`,
+/// requests with a ranges field (including an empty list) use that function.
 #[proc_macro_attribute]
 pub fn formatter(args: TokenStream, input: TokenStream) -> TokenStream {
     let args = TokenStream2::from(args);
@@ -74,37 +74,9 @@ fn expand_config(item: Item) -> Result<TokenStream2> {
         ));
     }
 
-    let register_export = format_ident!("__bridge_register_config_for_{}", name.unraw());
-    let release_export = format_ident!("__bridge_release_config_for_{}", name.unraw());
-
     Ok(quote! {
         #item
-
-        impl ::bridge::__private::GuestConfig for #name
-        where
-            #name: ::bridge::Config,
-        {
-            fn store() -> &'static ::bridge::__private::ConfigStore<Self> {
-                static STORE: ::std::sync::OnceLock<
-                    ::bridge::__private::ConfigStore<#name>
-                > = ::std::sync::OnceLock::new();
-                STORE.get_or_init(::bridge::__private::ConfigStore::new)
-            }
-        }
-
-        #[doc(hidden)]
-        #[allow(non_snake_case)]
-        #[unsafe(export_name = "wasm_fmt_register_config")]
-        pub extern "C" fn #register_export(id: u32, ptr: u32, len: u32) -> u32 {
-            ::bridge::__private::register_config::<#name>(id, ptr, len)
-        }
-
-        #[doc(hidden)]
-        #[allow(non_snake_case)]
-        #[unsafe(export_name = "wasm_fmt_release_config")]
-        pub extern "C" fn #release_export(id: u32) {
-            ::bridge::__private::release_config::<#name>(id)
-        }
+        ::bridge::__bridge_config!(#name);
     })
 }
 
@@ -124,10 +96,9 @@ fn expand_formatter(function: ItemFn) -> Result<TokenStream2> {
 
     let signature = FormatterSignature::from_function(&function)?;
     let function_name = &function.sig.ident;
-    let endpoint_name = function_name.unraw().to_string();
-    let export_name = format!("wasm_fmt_{endpoint_name}");
+    let endpoint_name = function_name.unraw();
     let endpoint_function = format_ident!("__bridge_endpoint_{}", endpoint_name);
-    let endpoint_export = format_ident!("__bridge_export_{}", endpoint_name);
+    let endpoint = format_ident!("__BridgeEndpoint_{}", endpoint_name);
     let config_mode = signature.config_mode;
     let config_type = signature
         .config_type
@@ -147,31 +118,12 @@ fn expand_formatter(function: ItemFn) -> Result<TokenStream2> {
                 let _bridge_host = unsafe { ::bridge::Host::__for_call(_bridge_source) };
             }
         });
-    let endpoint_invocation = match config_mode {
-        ConfigMode::Default => quote! {
-            ::bridge::__private::invoke_with_default::<#config_type, _>(
-                ptr,
-                len,
-                #ranges_mode,
-                #endpoint_function,
-            )
-        },
-        ConfigMode::Optional => quote! {
-            ::bridge::__private::invoke_optional::<#config_type, _>(
-                ptr,
-                len,
-                #ranges_mode,
-                #endpoint_function,
-            )
-        },
-        ConfigMode::Unsupported => quote! {
-            ::bridge::__private::invoke_no_config(
-                ptr,
-                len,
-                #ranges_mode,
-                #endpoint_function,
-            )
-        },
+    let config_mode = match config_mode {
+        ConfigMode::Default => quote!(::bridge::ConfigMode::Default(
+            ::std::default::Default::default
+        )),
+        ConfigMode::Optional => quote!(::bridge::ConfigMode::Optional),
+        ConfigMode::Unsupported => quote!(::bridge::ConfigMode::Unsupported),
     };
 
     Ok(quote! {
@@ -191,10 +143,17 @@ fn expand_formatter(function: ItemFn) -> Result<TokenStream2> {
         }
 
         #[doc(hidden)]
-        #[unsafe(export_name = #export_name)]
-        pub extern "C" fn #endpoint_export(ptr: u32, len: u32) -> u32 {
-            #endpoint_invocation
+        #[allow(non_camel_case_types)]
+        enum #endpoint {}
+
+        impl ::bridge::__private::Endpoint for #endpoint {
+            type Config = #config_type;
+            const CONFIG: ::bridge::ConfigMode<Self::Config> = #config_mode;
+            const RANGES: ::bridge::RangesMode = #ranges_mode;
+            const FORMAT: ::bridge::__private::FormatFn<Self::Config> = #endpoint_function;
         }
+
+        ::bridge::__bridge_export!(#endpoint_name, #endpoint);
     })
 }
 

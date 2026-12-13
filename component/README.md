@@ -27,6 +27,7 @@ at its root.
 For C and C++ guests, the C generator writes `plugin.h`, `plugin.c` and
 `plugin_component_type.o`. Compile and link those files with
 your formatter. Append `--with-host` to `c-bindings` for embedded formatting.
+Rust guests use the [Rust FDK](../fdk-rust/README.md) and skip C generation.
 
 ```sh
 wasm-fmt-component c-bindings build/bridge

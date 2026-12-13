@@ -31,7 +31,7 @@ its declared imports.
 ## Distribution
 
 The Rust crate contains the WIT file and exposes its text as
-`wasm_fmt_wit::SOURCE`. Enable the `guest` feature for generated Rust bindings.
+`wasm_fmt_wit::SOURCE`. The Rust FDK brings in the generated guest bindings.
 A host using another language can take the WIT directly from the repository
 or the crate archive. No per-formatter WIT package is required.
 

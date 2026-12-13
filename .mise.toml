@@ -29,6 +29,7 @@ description = "Check Rust formatting and lint all workspace targets"
 run = """
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo clippy --locked --target wasm32-unknown-unknown -p bridge-conformance-rust --features host-formatting -- -D warnings
 """
 
 [tasks."package:check"]

@@ -1,20 +1,18 @@
 # Conformance
 
-This suite builds real Rust and Go WebAssembly guests against their local
-Bridge FDKs, then runs both through the same JavaScript host runtime. It covers
-full and partial updates, range requests, Rust's independent formatter
-endpoints, Go's `format` fallback, opaque UTF-8 configuration through inline
-and registered inputs, configuration release and validation, and the
-import-free ABI surface. Separate Rust and Go host-enabled guests exercise
-embedded transfers, UTF-8, skip/empty results, errors, cycles, context dispatch,
-and bounded memory after allocator warmup. It also verifies exclusive allocation boundaries,
-non-overwriting configuration registration, and bounded memory during repeated
-formatting with live configuration handles. The Go guest explicitly enables
-TinyGo conservative GC; the wasm-unknown target defaults to a leaking allocator.
+The Rust guest exercises both worlds of the [shared WIT](../wit/bridge.wit).
+The JavaScript host loads the core extracted from each component. The Go
+guest still exercises the v1 host and its wire format.
+
+The same requests cover configuration resources, UTF-8 ranges, ordered edits,
+diagnostics and bounded memory. Host-enabled guests also exercise synchronous
+embedded formatting, empty replacements, cycles and recovery after traps.
+Package checks cover the paired artifacts and independent JS factories.
 
 ```sh
 mise install
+npm install --prefix bindgen --ignore-scripts --no-save --package-lock=false ./runtime
 npm test --prefix conformance
 ```
 
-Generated Wasm modules are written to `artifacts/` and are not committed.
+Generated cores and components are written to `artifacts/`.

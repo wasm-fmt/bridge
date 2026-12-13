@@ -26,18 +26,6 @@ fn format_range(ranges: &[Range<u32>], source: &str, config: &Options) -> bridge
     bridge::FormatResult::FullUpdate(format!("{source}:{text}"))
 }
 
-#[bridge::formatter]
-fn flexible_format(source: &str, ranges: Option<&[Range<u32>]>) -> String {
-    let range_count = ranges.map_or_else(|| "none".to_string(), |ranges| ranges.len().to_string());
-    format!("{source}:{range_count}")
-}
-
-#[bridge::formatter]
-fn optional_config(source: &str, config: Option<&Options>) -> String {
-    let prefix = config.map_or("", |config| config.prefix.as_str());
-    format!("{prefix}{source}")
-}
-
 #[test]
 fn multiple_formatter_endpoints_can_coexist() {
     let config = Options {
@@ -54,30 +42,51 @@ fn multiple_formatter_endpoints_can_coexist() {
     );
 }
 
-#[test]
-fn optional_ranges_preserve_absent_and_present_empty() {
-    assert_eq!(
-        __bridge_endpoint_flexible_format("source", None, None, None),
-        bridge::FormatResult::FullUpdate("source:none".to_string())
-    );
-    assert_eq!(
-        __bridge_endpoint_flexible_format("source", None, None, Some(&[])),
-        bridge::FormatResult::FullUpdate("source:0".to_string())
-    );
+mod with_optional_ranges {
+    use std::ops::Range;
+
+    #[bridge::formatter]
+    fn format(source: &str, ranges: Option<&[Range<u32>]>) -> String {
+        let range_count =
+            ranges.map_or_else(|| "none".to_string(), |ranges| ranges.len().to_string());
+        format!("{source}:{range_count}")
+    }
+
+    #[test]
+    fn optional_ranges_preserve_absent_and_present_empty() {
+        assert_eq!(
+            __bridge_endpoint_format("source", None, None, None),
+            bridge::FormatResult::FullUpdate("source:none".to_string())
+        );
+        assert_eq!(
+            __bridge_endpoint_format("source", None, None, Some(&[])),
+            bridge::FormatResult::FullUpdate("source:0".to_string())
+        );
+    }
 }
 
-#[test]
-fn optional_config_preserves_absent_and_present() {
-    let config = Options {
-        prefix: "prefix:".to_string(),
-    };
+mod with_optional_config {
+    use super::Options;
 
-    assert_eq!(
-        __bridge_endpoint_optional_config("source", None, None, None),
-        bridge::FormatResult::FullUpdate("source".to_string())
-    );
-    assert_eq!(
-        __bridge_endpoint_optional_config("source", None, Some(&config), None),
-        bridge::FormatResult::FullUpdate("prefix:source".to_string())
-    );
+    #[bridge::formatter]
+    fn format(source: &str, config: Option<&Options>) -> String {
+        let prefix = config.map_or("", |config| config.prefix.as_str());
+        format!("{prefix}{source}")
+    }
+
+    #[test]
+    fn optional_config_preserves_absent_and_present() {
+        let config = Options {
+            prefix: "prefix:".to_string(),
+        };
+
+        assert_eq!(
+            __bridge_endpoint_format("source", None, None, None),
+            bridge::FormatResult::FullUpdate("source".to_string())
+        );
+        assert_eq!(
+            __bridge_endpoint_format("source", None, Some(&config), None),
+            bridge::FormatResult::FullUpdate("prefix:source".to_string())
+        );
+    }
 }

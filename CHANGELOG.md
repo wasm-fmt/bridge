@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Rust formatter guests now target the shared `wasm-fmt:bridge@0.2.0` WIT
+  world. Rebuild the guest and regenerate its JavaScript bindings together.
 - The `wasm-fmt-component` CLI builds a core Wasm module and a standalone
   WebAssembly component from the same formatter. Install it with
   `cargo install wasm-fmt-component --locked`. Bindgen verifies and copies

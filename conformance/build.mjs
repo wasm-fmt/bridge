@@ -1,60 +1,37 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
-const conformanceDirectory = dirname(fileURLToPath(import.meta.url));
-const rootDirectory = resolve(conformanceDirectory, "..");
-const artifactsDirectory = resolve(conformanceDirectory, "artifacts");
-const goGuestDirectory = resolve(conformanceDirectory, "guests/go");
+const directory = dirname(fileURLToPath(import.meta.url));
+const root = resolve(directory, "..");
+const artifacts = resolve(directory, "artifacts");
+const target = "wasm32-unknown-unknown";
+const rust = resolve(root, "target", target, "release", "bridge_conformance_rust.wasm");
 
-mkdirSync(artifactsDirectory, { recursive: true });
+mkdirSync(artifacts, { recursive: true });
+for (const host of [false, true]) {
+  const suffix = host ? "-host.wasm" : ".wasm";
+  run("cargo", [
+    "build", "--locked", "--release", "--target", target, "-p", "bridge-conformance-rust",
+    ...(host ? ["--features", "host-formatting"] : []),
+  ]);
+  buildPair(rust, resolve(artifacts, "rust" + suffix));
 
-run(
-  "cargo",
-  [
-    "build",
-    "--release",
-    "--target",
-    "wasm32-unknown-unknown",
-    "-p",
-    "bridge-conformance-rust",
-  ],
-  rootDirectory,
-);
+  const go = resolve(artifacts, "go" + suffix);
+  run("mise", [
+    "exec", "--", "tinygo", "build", "-o", go,
+    "-target=wasm-unknown", "-gc=conservative", "-no-debug",
+    ...(host ? ["-tags=bridge_host"] : []), ".",
+  ], resolve(directory, "guests/go"));
+}
 
-copyFileSync(
-  resolve(
-    rootDirectory,
-    "target/wasm32-unknown-unknown/release/bridge_conformance_rust.wasm",
-  ),
-  resolve(artifactsDirectory, "rust.wasm"),
-);
+function buildPair(source, output) {
+  run("cargo", [
+    "run", "--locked", "-p", "wasm-fmt-component", "--", "build", source, output,
+  ]);
+}
 
-run(
-  "mise",
-  [
-    "exec",
-    "--",
-    "tinygo",
-    "build",
-    "-o",
-    resolve(artifactsDirectory, "go.wasm"),
-    "-target=wasm-unknown",
-    "-gc=conservative",
-    "-no-debug",
-    ".",
-  ],
-  goGuestDirectory,
-);
-
-run("cargo", ["build", "--release", "--target", "wasm32-unknown-unknown", "-p", "bridge-conformance-rust", "--features", "host-formatting"], rootDirectory);
-copyFileSync(resolve(rootDirectory, "target/wasm32-unknown-unknown/release/bridge_conformance_rust.wasm"), resolve(artifactsDirectory, "rust-host.wasm"));
-run("mise", ["exec", "--", "tinygo", "build", "-o", resolve(artifactsDirectory, "go-host.wasm"), "-target=wasm-unknown", "-gc=conservative", "-no-debug", "-tags=bridge_host", "."], goGuestDirectory);
-
-function run(command, args, cwd) {
-  execFileSync(command, args, {
-    cwd,
-    stdio: "inherit",
-  });
+function run(command, args, cwd = root) {
+  execFileSync(command, args, { cwd, stdio: "inherit" });
 }

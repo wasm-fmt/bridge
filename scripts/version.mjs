@@ -59,8 +59,8 @@ export function planVersion(read, requested) {
 	edit("conformance/guests/go/go.mod", /(^require github\.com\/wasm-fmt\/bridge\/fdk-go v)(\S+)($)/gm);
 	for (const path of ["Cargo.lock", "fdk-rust/tests/fixtures/Cargo.lock"]) {
 		let content = read(path);
-		const names = ["wasm-fmt-fdk", "wasm-fmt-fdk-macros"];
-		if (path === "Cargo.lock") names.push("bridge-conformance-rust", "wasm-fmt-component", "wasm-fmt-wit");
+		const names = ["wasm-fmt-fdk", "wasm-fmt-fdk-macros", "wasm-fmt-wit"];
+		if (path === "Cargo.lock") names.push("bridge-conformance-rust", "wasm-fmt-component");
 		for (const name of names) {
 			const pattern = new RegExp(`(\\[\\[package\\]\\]\\nname = "${name}"\\nversion = ")([^"\\n]+)(")`, "g");
 			content = replaceOne(content, pattern, (_match, before, version, after) => {

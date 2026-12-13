@@ -9,10 +9,10 @@ Add the FDK from crates.io:
 cargo add wasm-fmt-fdk --rename bridge
 ```
 
-The FDK re-exports its matching macro crate; consumers do not need a separate
-macro dependency.
-
-The Rust FDK exports ordinary Rust functions through the Bridge ABI.
+The FDK includes matching procedural macros and guest bindings for
+`wasm-fmt:bridge@0.2.0`. Formatter authors keep their existing Rust functions.
+The guest needs a `cdylib` target. The following example exports whole-file
+and range formatting through one WIT operation.
 
 ```rust
 use std::ops::Range;
@@ -53,41 +53,51 @@ fn format_range(
 }
 ```
 
-Every configured endpoint in one guest uses the same concrete config type.
-`#[bridge::config]` declares that type, emits its typed registered-config store,
-and emits the config lifecycle exports. The type must still implement
-`bridge::Config` explicitly; the attribute never chooses an encoding. A second
-`#[bridge::config]` declaration emits the same fixed ABI exports and therefore
-fails when the guest is built. An endpoint that names an unmarked config type
-fails its generated `GuestConfig` trait bound at compile time.
+## Endpoints and configurations
 
-The declaration may live in a submodule alongside the config type. Generic
-config declarations are rejected because a Wasm guest must select one concrete
-type. `()`, `String`, and `Vec<u8>` have built-in config implementations; select
-one directly with `bridge::guest!(config = String)`. A guest with no config at
-all declares `bridge::guest!()` once instead. Custom configured guests do not
-also call `bridge::guest!`.
+The WIT world exports one `format` operation. The FDK routes whole-file calls
+to `format`. If the same module declares `format_range`, it receives all
+requests with ranges, including an empty list. Otherwise, `format` can
+accept `ranges: Option<&[Range<u32>]>` itself. An endpoint with no `ranges`
+parameter rejects range requests. The macro accepts only `format` and
+`format_range`.
+
+Both functions use the same concrete configuration type. Annotate a custom
+type with `#[bridge::config]` and implement `bridge::Config` to decode the
+formatter's own bytes. It may live in a separate module. The FDK infers
+built-in types `()`, `String`, `Vec<u8>` and configuration-free endpoints from
+function signatures.
 
 Use `config: &Options` when a missing config should supply
 `Options::default()`. Use `config: Option<&Options>` when the endpoint needs to
 distinguish an absent field from a present config; present empty bytes still
 call `Options::decode(&[])`. Only the first form requires `Options: Default`.
 
-Registered configuration is decoded by `Config::decode` during
-`wasm_fmt_register_config` and stored directly as the declared concrete type.
-Registration therefore returns status `3` immediately for invalid bytes.
-Registering an already-live id is rejected; releasing the id drops its value.
-The FDK does not use `Any`, `TypeId`, or downcasting.
+A registered configuration resource owns its decoded value and borrows it for
+each call. Invalid bytes produce a diagnostic at registration. The host drops
+the resource when finished. No `Clone` implementation is required. Calls are
+synchronous, serial, and non-reentrant. Discard the instance after a trap.
 
-Registered configurations are eagerly decoded and borrowed for each call;
-`Config` does not require `Clone`. An already-live id cannot be overwritten.
-Calls are synchronous, serial, and non-reentrant. Input borrows end with the
-formatter call, and only the complete current allocation may be passed to a
-guest export. A trap invalidates the instance permanently.
+## Build and package
 
-## License
+Install the component CLI for the same Bridge release as the FDK. Compile
+the formatter once and run the builder on the optimized core.
 
-Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+```sh
+cargo install wasm-fmt-component --locked
+cargo build --release --target wasm32-unknown-unknown
+mkdir -p build
+wasm-fmt-component build target/wasm32-unknown-unknown/release/example.wasm build/example.wasm
+```
+
+The FDK always emits a Canonical ABI core. The builder validates the shared
+world and writes both `build/example.wasm` and `build/example.component.wasm`.
+The former is the module embedded in the latter. JS bindgen takes the core
+path and picks up the component alongside it. A Component Model host loads
+only the standalone component.
+
+Rebuild the formatter and regenerate its JS bindings together when the WIT
+interface changes.
 
 ## Embedded formatting
 
@@ -97,7 +107,10 @@ escape that invocation. `host.format_embedded(bridge::EmbeddedRequest {
 source, filename: "embedded.py", line_width: None })` returns
 `Result<Option<String>, String>`: None means no replacement, while Some("")
 is a successful empty replacement. Configuration decoders do not receive host
-access. The helper uses independent owned buffers and never reenters the
-instance's allocator export. Imports exist only in Wasm builds that use the
-helper; native calls return an unsupported-target error. For native formatter
-tests, inject a closure into the formatter's internal implementation.
+access. The builder detects the embedded host import automatically.
+Native calls return an unsupported-target error. For native formatter tests,
+inject a closure into the formatter's internal implementation.
+
+## License
+
+Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.

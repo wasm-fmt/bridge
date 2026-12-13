@@ -14,13 +14,19 @@ fn guest_build_contract() {
     ));
     let _ = fs::remove_dir_all(&target_dir);
 
-    for package in [
-        "bridge-fixture-multiple-config-types",
-        "bridge-fixture-undeclared-endpoint-config",
-        "bridge-fixture-conflicting-guest-declaration",
+    for (package, diagnostic) in [
+        (
+            "bridge-fixture-multiple-config-types",
+            "__bridge_guest_config",
+        ),
+        ("bridge-fixture-undeclared-endpoint-config", "GuestConfig"),
+        (
+            "bridge-fixture-invalid-endpoint",
+            "the formatter world supports format and format_range",
+        ),
     ] {
         let output = build_fixture(&fixtures_manifest, &target_dir, package);
-        assert_build_result(package, output, false);
+        assert_build_error(package, output, diagnostic);
     }
 
     let _ = fs::remove_dir_all(target_dir);
@@ -47,8 +53,8 @@ fn build_fixture(manifest: &Path, target_dir: &Path, package: &str) -> Output {
         .expect("failed to run Cargo for a guest contract fixture")
 }
 
-fn assert_build_result(package: &str, output: Output, expected_success: bool) {
-    if output.status.success() == expected_success {
+fn assert_build_error(package: &str, output: Output, diagnostic: &str) {
+    if !output.status.success() && String::from_utf8_lossy(&output.stderr).contains(diagnostic) {
         return;
     }
 
