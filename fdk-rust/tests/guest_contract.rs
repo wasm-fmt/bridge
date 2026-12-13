@@ -37,7 +37,6 @@ fn build_fixture(manifest: &Path, target_dir: &Path, package: &str) -> Output {
     Command::new(cargo)
         .args([
             "build",
-            "--offline",
             "--locked",
             "--target",
             "wasm32-unknown-unknown",
