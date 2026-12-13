@@ -112,7 +112,11 @@ fn formatter_module<'a>(
         else {
             continue;
         };
-        let module = &component[unchecked_range];
+        let start = usize::try_from(unchecked_range.start)?;
+        let end = usize::try_from(unchecked_range.end)?;
+        let module = component
+            .get(start..end)
+            .context("embedded module extends beyond the component")?;
         if exports_format(module, &format)? {
             ensure!(
                 found.replace(module).is_none(),
@@ -166,6 +170,15 @@ mod tests {
             );
             assert!(encode(&resolve, package, component).is_err());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn reject_truncated_module_section() -> Result<()> {
+        let (resolve, package) = contract()?;
+        // The module section declares eight bytes but has no payload.
+        let component = b"\0asm\x0d\0\x01\0\x01\x08";
+        assert!(formatter_module(&resolve, package, component).is_err());
         Ok(())
     }
 
