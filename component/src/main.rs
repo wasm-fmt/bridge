@@ -1,3 +1,5 @@
+mod tinygo;
+
 use std::{env, fs, path::Path};
 
 use anyhow::{Context, Result, bail, ensure};
@@ -9,6 +11,7 @@ use wit_bindgen_core::{
 use wit_component::{ComponentEncoder, StringEncoding};
 
 const USAGE: &str = "usage: wasm-fmt-component c-bindings DIR [--with-host]
+       wasm-fmt-component tinygo-bindings DIR [--check]
        wasm-fmt-component build INPUT.wasm OUTPUT.wasm";
 
 fn main() -> Result<()> {
@@ -29,6 +32,14 @@ fn main() -> Result<()> {
             for (name, data) in files.iter() {
                 fs::write(Path::new(dir).join(name), data)?;
             }
+        }
+        [cmd, dir, flags @ ..] if cmd == "tinygo-bindings" && !host => {
+            let check = match flags {
+                [] => false,
+                [flag] if flag == "--check" => true,
+                _ => bail!("{USAGE}"),
+            };
+            tinygo::write_bindings(&resolve, package, Path::new(dir), check)?;
         }
         [cmd, input, output] if cmd == "build" && !host => {
             let output = Path::new(output);
