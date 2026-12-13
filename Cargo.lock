@@ -246,7 +246,7 @@ dependencies = [
  "wasm-fmt-wit",
  "wasmparser 0.264.0",
  "wit-bindgen-c",
- "wit-bindgen-core 0.51.0",
+ "wit-bindgen-core",
  "wit-component 0.244.0",
 ]
 
@@ -356,28 +356,17 @@ dependencies = [
 
 [[package]]
 name = "wit-bindgen-c"
-version = "0.51.0"
+version = "0.64.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "126d23671fdc7e8731814468f06a9bd8efeecf7b8befab4773105ffc4a1a8cc7"
+checksum = "91bdc728572cfbf49360a5fec8117f8c09751caf14f43335dd20e4eddadd5968"
 dependencies = [
  "anyhow",
  "heck",
  "indexmap",
- "wasm-encoder 0.244.0",
- "wasm-metadata 0.244.0",
- "wit-bindgen-core 0.51.0",
- "wit-component 0.244.0",
-]
-
-[[package]]
-name = "wit-bindgen-core"
-version = "0.51.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea61de684c3ea68cb082b7a88508a8b27fcc8b797d738bfc99a82facf1d752dc"
-dependencies = [
- "anyhow",
- "heck",
- "wit-parser 0.244.0",
+ "wasm-encoder 0.264.0",
+ "wasm-metadata 0.264.0",
+ "wit-bindgen-core",
+ "wit-component 0.264.0",
 ]
 
 [[package]]
@@ -403,7 +392,7 @@ dependencies = [
  "prettyplease",
  "syn",
  "wasm-metadata 0.264.0",
- "wit-bindgen-core 0.64.1",
+ "wit-bindgen-core",
  "wit-component 0.264.0",
 ]
 
@@ -418,7 +407,7 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
- "wit-bindgen-core 0.64.1",
+ "wit-bindgen-core",
  "wit-bindgen-rust",
 ]
 
