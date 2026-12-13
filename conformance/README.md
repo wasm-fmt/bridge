@@ -15,4 +15,17 @@ npm ci --offline --ignore-scripts
 npm test --workspace conformance
 ```
 
-Generated cores and components are written to `artifacts/`.
+## Layout
+
+- `guests/rust/` and `guests/go/` implement the two WIT worlds. The build
+  writes both artifact pairs for each language to `artifacts/`.
+- `hosts/js/` uses the public runtime and bindgen packages. Its loader shares
+  compiled modules and creates a fresh instance per test. Formatter and
+  embedded cases run against both guest languages. Tests for the Rust
+  fixture's additional modes live in `rust.test.js`.
+- `hosts/js/package.test.js` checks the paired files, generated loaders and
+  independent factories.
+
+Run `npm run build --workspace conformance` to rebuild the fixtures once.
+Then use `node --test conformance/hosts/js/*.test.js` to rerun the JS host
+checks without invoking either compiler.

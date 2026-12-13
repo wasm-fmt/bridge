@@ -1,14 +1,10 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { guests, loadGuest } from "./guests.js";
 
-import { createBridgeHost } from "@wasm-fmt/runtime";
-
-const encoder = new TextEncoder();
-
-for (const guestName of ["rust", "go"]) {
-  test(`${guestName} guest implements partial updates`, async () => {
-    const { runtime } = await loadGuest(guestName);
+for (const guestName of guests) {
+  test(`${guestName} guest implements partial updates`, () => {
+    const { runtime } = loadGuest(guestName);
 
     assert.equal(runtime.format("alpha beta", "replacement"), "alpha BETA");
     assert.equal(runtime.format("abcd", "insertion"), "abXYcd");
@@ -19,8 +15,8 @@ for (const guestName of ["rust", "go"]) {
     assert.equal(runtime.format("a💩b", "unicode"), "a猫b");
   });
 
-  test(`${guestName} guest preserves explicit full, unchanged, and error results`, async () => {
-    const { runtime } = await loadGuest(guestName);
+  test(`${guestName} guest preserves explicit full, unchanged, and error results`, () => {
+    const { runtime } = loadGuest(guestName);
 
     assert.equal(runtime.format("MiXeD", "full"), "MIXED");
     assert.equal(runtime.format("same", "identical-full"), "same");
@@ -35,8 +31,8 @@ for (const guestName of ["rust", "go"]) {
     );
   });
 
-  test(`${guestName} guest implements the complete configuration lifecycle`, async () => {
-    const { runtime } = await loadGuest(guestName);
+  test(`${guestName} guest implements the complete configuration lifecycle`, () => {
+    const { runtime } = loadGuest(guestName);
 
     assert.equal(runtime.format("body", "config"), "body");
     assert.equal(runtime.format("body", "config", "inline:"), "inline:body");
@@ -65,8 +61,8 @@ for (const guestName of ["rust", "go"]) {
     );
   });
 
-  test(`${guestName} guest reclaims transient memory while retaining live configs`, async () => {
-    const { exports, runtime } = await loadGuest(guestName);
+  test(`${guestName} guest reclaims transient memory while retaining live configs`, () => {
+    const { wasm, runtime } = loadGuest(guestName);
     const handle = runtime.createConfig("kept:");
     const source = "a".repeat(65536);
     const expected = "aaXY" + source.slice(2);
@@ -74,13 +70,13 @@ for (const guestName of ["rust", "go"]) {
       assert.equal(runtime.format(source, "insertion", handle), expected);
     }
     // A generous ceiling detects an allocator that never reclaims per-call data.
-    assert.ok(exports.memory.buffer.byteLength < 16 * 1024 * 1024);
+    assert.ok(wasm.memory.buffer.byteLength < 16 * 1024 * 1024);
     assert.equal(runtime.format("body", "config", handle), "kept:body");
     runtime.releaseConfig(handle);
   });
 
-  test(`${guestName} guest accepts missing, empty, and arbitrary ranges`, async () => {
-    const { runtime } = await loadGuest(guestName);
+  test(`${guestName} guest accepts missing, empty, and arbitrary ranges`, () => {
+    const { runtime } = loadGuest(guestName);
 
     assert.equal(runtime.formatRanges("abcdef", []), "ranges:empty");
     assert.equal(
@@ -112,22 +108,4 @@ for (const guestName of ["rust", "go"]) {
       "Xbcdef",
     );
   });
-}
-
-async function loadGuest(guestName) {
-  const bytes = await readFile(new URL(`../artifacts/${guestName}.wasm`, import.meta.url));
-  const host = createBridgeHost();
-  const { instance: { exports } } = await WebAssembly.instantiate(bytes, host.imports);
-  exports._initialize?.();
-  return { exports, runtime: host.createRuntime(exports, { encodeConfig: encodeConformanceConfig }) };
-}
-
-function encodeConformanceConfig(config) {
-  if (config instanceof Uint8Array) {
-    return config;
-  }
-  if (typeof config !== "string") {
-    throw new TypeError("conformance config must be a string or Uint8Array");
-  }
-  return encoder.encode(config);
 }
