@@ -15,8 +15,8 @@ Use one coordinated package version across:
 
 Pin `wasm-fmt-wit` in `[workspace.dependencies]` and the FDK's macro
 dependency in `fdk-rust/Cargo.toml` to the coordinated release.
-Keep both Cargo lockfiles in sync. Private test-fixture package versions are
-not release versions.
+Keep the root and Rust FDK fixture lockfiles in sync. The private Wasmtime
+test host has its own lockfile and version outside the coordinated release.
 
 Version the interface in [bridge.wit](wit/bridge.wit) independently of package
 releases. After updating the WIT, run `mise run generate:go` and commit the
@@ -46,10 +46,10 @@ mise run version 0.2.0-rc.1
 These are alternative examples, not a sequence to run. The version task updates
 the workspace version, both public npm packages, bindgen's exact runtime
 dependency, the exact WIT and macro dependencies, the Go conformance
-requirement, and the corresponding records in `package-lock.json` and both
-Cargo lockfiles. It preserves external dependency resolutions and private fixture
-versions. The Rust conformance guest inherits the workspace version; the private
-npm conformance package keeps its own version.
+requirement, and the corresponding records in `package-lock.json`, `Cargo.lock`
+and `fdk-rust/tests/fixtures/Cargo.lock`. It preserves external dependency
+resolutions and private fixture versions. The Rust conformance guest inherits
+the workspace version. The private npm conformance package keeps its own version.
 
 All version locations are checked before writing any files. An existing mismatch
 is an error to resolve, rather than silently choosing one version. `--dry-run`

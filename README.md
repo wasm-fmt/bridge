@@ -18,7 +18,7 @@ formatters. Its version is independent of the package release versions.
 | [`component/`](component/README.md) | `wasm-fmt-component` | Guest bindings for C and TinyGo, paired Wasm artifacts |
 | [`host-js/`](host-js/README.md) | `@wasm-fmt/runtime` | Core Wasm execution and formatter composition |
 | [`bindgen/`](bindgen/README.md) | `@wasm-fmt/bindgen` | JavaScript entry points and TypeScript declarations |
-| [`conformance/`](conformance/README.md) | `npm test --workspace conformance` | Shared guest fixtures and host checks |
+| [`conformance/`](conformance/README.md) | `npm test --workspace conformance` | Rust and TinyGo fixtures for JavaScript and Wasmtime |
 | [`scripts/`](scripts/version.mjs) | `mise run version:check` | Coordinated package versions |
 
 ## One formatter, two artifacts
@@ -35,9 +35,10 @@ results cross the core Wasm boundary.
 
 ## Development
 
-The Cargo workspace builds the Rust FDK, WIT bindings, component builder
-and Rust test guest. Run `cargo test --locked --workspace` for Rust or
-`go test -C fdk-go ./...` for the Go FDK.
+The root Cargo workspace builds the Rust FDK, WIT bindings, component builder
+and Rust test guest. Run `cargo test --locked --workspace` for their tests or
+`go test -C fdk-go ./...` for the Go FDK. The [Wasmtime tests](conformance/README.md)
+use a separate Cargo workspace to keep the runtime out of the FDK build.
 
 After editing [bridge.wit](wit/bridge.wit), run `mise run generate:go` and
 include the generated TinyGo guest bindings with the change. `mise run check`

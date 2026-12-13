@@ -9,6 +9,6 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "npm run build && node --test"
+    "test": "npm run build && node --test hosts/js/*.test.js && cargo test --locked --manifest-path hosts/wasmtime/Cargo.toml"
   }
 }

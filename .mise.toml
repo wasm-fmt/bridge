@@ -27,12 +27,14 @@ description = "Regenerate the TinyGo guest bindings from the shared WIT"
 run = "cargo run --locked -p wasm-fmt-component -- tinygo-bindings fdk-go"
 
 [tasks.check]
-description = "Check generated TinyGo bindings, Rust formatting and workspace lints"
+description = "Check generated TinyGo bindings, Rust formatting and Clippy lints"
 run = """
 cargo run --locked -p wasm-fmt-component -- tinygo-bindings fdk-go --check
 cargo fmt --all -- --check
+cargo fmt --manifest-path conformance/hosts/wasmtime/Cargo.toml --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo clippy --locked --target wasm32-unknown-unknown -p bridge-conformance-rust --features host-formatting -- -D warnings
+cargo clippy --locked --manifest-path conformance/hosts/wasmtime/Cargo.toml --all-targets -- -D warnings
 """
 
 [tasks."package:check"]
