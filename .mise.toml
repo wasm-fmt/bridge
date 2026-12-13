@@ -34,7 +34,7 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 [tasks."package:check"]
 description = "Verify distributable package contents without publishing"
 run = """
-cargo publish --dry-run --locked --all-features -p wasm-fmt-fdk-macros -p wasm-fmt-fdk
+cargo publish --dry-run --locked --all-features -p wasm-fmt-wit -p wasm-fmt-fdk-macros -p wasm-fmt-fdk
 npm pack --dry-run --prefix runtime ./runtime
 npm pack --dry-run --prefix bindgen ./bindgen
 """

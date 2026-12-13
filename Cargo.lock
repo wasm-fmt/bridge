@@ -16,7 +16,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "bridge-conformance-rust"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "wasm-fmt-fdk",
 ]
@@ -218,14 +218,14 @@ dependencies = [
 
 [[package]]
 name = "wasm-fmt-fdk"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "wasm-fmt-fdk-macros",
 ]
 
 [[package]]
 name = "wasm-fmt-fdk-macros"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -234,7 +234,7 @@ dependencies = [
 
 [[package]]
 name = "wasm-fmt-wit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "wit-bindgen",
 ]

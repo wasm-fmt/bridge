@@ -7,13 +7,13 @@ publish packages.
 
 Use one coordinated package version across:
 
-- `wasm-fmt-fdk` and `wasm-fmt-fdk-macros`: the root workspace version.
+- `wasm-fmt-wit`, `wasm-fmt-fdk` and `wasm-fmt-fdk-macros` share the workspace version.
 - `@wasm-fmt/runtime` and `@wasm-fmt/bindgen`: each `package.json` version.
 - Go FDK: the tag `fdk-go/vX.Y.Z` (Go modules do not declare their own version
   in `go.mod`). The conformance Go requirement must match.
 
-Keep the FDK's exact macro dependency synchronized with the macro release:
-generated code uses the FDK's private interface. Keep both Cargo lockfiles in
+Keep the FDK's macro and WIT dependencies pinned to the coordinated release.
+The WIT interface version changes independently of the Rust crates. Keep both Cargo lockfiles in
 sync. Private test-fixture package versions are not release versions.
 
 Package versions and the wire ABI version are independent. A package release
@@ -27,8 +27,9 @@ package:
 
 ```sh
 mise run version:check
-mise run version 0.1.0 --dry-run
-mise run version 0.1.0
+# Only when upgrading from an earlier version:
+mise run version 0.2.0 --dry-run
+mise run version 0.2.0
 # Subsequent stable releases:
 mise run version patch
 mise run version minor
@@ -69,10 +70,10 @@ use an explicit non-`latest` distribution tag (for example `--tag next`).
    aligned. Rust minimum versions are inherited by package manifests.
 3. Run `mise run test`, `cargo clippy --workspace --all-targets -- -D warnings`,
    and `cargo fmt --all -- --check`.
-4. Run `mise run package:check`. It validates both Rust packages together with
-   `cargo publish --dry-run --locked --all-features -p wasm-fmt-fdk-macros -p wasm-fmt-fdk`,
+4. Run `mise run package:check`. It validates the Rust packages together with
+   `cargo publish --dry-run --locked --all-features -p wasm-fmt-wit -p wasm-fmt-fdk-macros -p wasm-fmt-fdk`,
    then checks npm package contents. Cargo uses a temporary local registry for
-   the macro dependency, so both crates can be verified before either is published.
+   the WIT and macro dependencies so all three crates can be verified locally.
 5. From each of `runtime/` and `bindgen/`, run `npm pack --dry-run` and verify
    that the declarations, JavaScript, README, and both licenses are included.
    Inspect the packed `package.json` for author, repository (including its
@@ -90,8 +91,8 @@ use an explicit non-`latest` distribution tag (for example `--tag next`).
 Use one reviewed release commit for the package set. After the maintainer
 chooses to publish:
 
-1. Publish `wasm-fmt-fdk-macros`; wait until its version can be resolved from
-   crates.io, then dry-run and publish `wasm-fmt-fdk`.
+1. Publish `wasm-fmt-wit` and `wasm-fmt-fdk-macros`. Once both versions are
+   available on crates.io, dry-run and publish `wasm-fmt-fdk`.
 2. Publish `@wasm-fmt/runtime`, then `@wasm-fmt/bindgen`, with public access.
    Bindgen depends on the matching runtime for build-time instantiation.
    Generated formatter packages must also declare their own runtime dependency.
@@ -115,8 +116,7 @@ Pushing a root `vX.Y.Z` tag triggers `.github/workflows/release.yml`:
 
 1. Check synchronized package versions and lockfiles. The tag must match the
    coordinated package version.
-2. Publish the macro crate, then the FDK. Cargo waits for the macro publication
-   to become available before the next command runs.
+2. Publish the macro and WIT crates in parallel. The FDK job waits for both.
 3. Publish the npm runtime, then bindgen. Stable versions use `latest`;
    prereleases use `next` and become GitHub prereleases.
 4. Push the Go submodule tag at the same commit, then create a GitHub Release
@@ -146,10 +146,10 @@ See [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and
 ### Release commands
 
 ```sh
-mise run version 0.1.0
-# Commit the version-only change on top of the tested main revision.
-git tag -a v0.1.0 -m "Release 0.1.0"
-git push origin v0.1.0
+# Confirm the tested main revision is already at 0.2.0.
+mise run version:check
+git tag -a v0.2.0 -m "Release 0.2.0"
+git push origin v0.2.0
 ```
 
 The tag push publishes packages. Do not create a GitHub Release or push a separate
