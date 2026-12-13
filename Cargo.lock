@@ -356,17 +356,17 @@ dependencies = [
 
 [[package]]
 name = "wit-bindgen-c"
-version = "0.51.0"
+version = "0.64.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "126d23671fdc7e8731814468f06a9bd8efeecf7b8befab4773105ffc4a1a8cc7"
+checksum = "91bdc728572cfbf49360a5fec8117f8c09751caf14f43335dd20e4eddadd5968"
 dependencies = [
  "anyhow",
  "heck",
  "indexmap",
- "wasm-encoder 0.244.0",
- "wasm-metadata 0.244.0",
- "wit-bindgen-core 0.51.0",
- "wit-component 0.244.0",
+ "wasm-encoder 0.264.0",
+ "wasm-metadata 0.264.0",
+ "wit-bindgen-core 0.64.1",
+ "wit-component 0.264.0",
 ]
 
 [[package]]
