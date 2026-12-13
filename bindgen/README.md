@@ -143,20 +143,11 @@ Web and Vite entry points use live bindings that are replaced during
 initialization. There is no descriptor lookup, API-key discovery, `Proxy`,
 rest-argument forwarding, or adapter cache lookup on the formatting hot path.
 
-For v1, bindgen validates that the Wasm module has zero imports or the complete, typed embedded host import group, all Bridge core
-exports, and at least one formatter endpoint. It checks the exact signatures of
-all core exports, formatter endpoints, and the selected initializer before
-writing files. Its binary inspector supports core function/value types and
-rejects GC type declarations and typed references. It also generates the Wasm
-declaration file from actual exports and automatically invokes TinyGo's
-`_initialize` export when present.
-
-## Canonical guests and components
+## Paired Wasm artifacts
 
 Compile the guest for the [shared WIT](../wit/bridge.wit) and run the
 [component builder](../component/README.md) first.
-Specify the core path once. Bindgen requires the sibling component for every
-canonical core.
+Specify the core path once. Bindgen requires the sibling component.
 
 ```js
 export default {
@@ -167,9 +158,8 @@ export default {
 };
 ```
 
-Bindgen recognizes a canonical core by its format export. It checks the
-resource imports, optional embedded host callback, memory and function
-signatures. For `build/example.wasm`, it checks that the adjacent
+Bindgen checks the formatter exports, resource imports, optional embedded
+callback, memory and initializer signatures. For `build/example.wasm`, it checks that the adjacent
 `build/example.component.wasm` contains exactly one byte-identical copy of
 the core before cleaning or writing output. The component builder
 performs full component and WIT validation. Add `"./wasm": "./example.wasm"`
@@ -214,20 +204,15 @@ Publish both factory files. Packages with explicit export maps should add a
 `./factory` entry pointing to `<name>_factory.js` and its corresponding types.
 Factory imports do not instantiate the default singleton.
 
+## Host imports
+
+Every loader passes its host to the adapter. Call `host.createRuntime(wasm,
+options)` to attach the instance. The bundler and ESM entries use `import
+source` to instantiate the core with the host's resource imports and optional
+`format-embedded` callback. Use the Web or Vite entry in toolchains without
+source-phase imports. Failed Web or Vite initialization can be retried with
+a fresh host.
+
 ## License
 
 Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
-
-## Embedded host imports
-
-The optional `wasm_fmt_host` group is checked for exact function signatures.
-Every loader owns a host binding and passes it as the second adapter argument;
-adapters create their runtime with `host.createRuntime(wasm, options)`.
-Host-enabled bundler entries use `import source` followed by explicit
-instantiation, like the ESM entry. They require source-phase Wasm import support;
-use Web or Vite entries in toolchains that do not support that syntax. No fetch
-fallback is generated for the bundler target. Import-free bundler entries keep
-their direct Wasm import. Web/Vite initialization retries create fresh bindings.
-
-Bindgen depends on the coordinated runtime version for disposable build-time
-instances. Generated packages using the shared host also need their normal runtime dependency.

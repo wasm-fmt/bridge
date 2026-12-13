@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rename, symlink, writeFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +10,17 @@ import test from "node:test";
 import { generateBindings } from "../src/index.js";
 
 const execFileAsync = promisify(execFile);
+const formatter = "wasm-fmt:bridge/formatter@0.2.0";
+const host = "wasm-fmt:bridge/host@0.2.0";
+const signatures = {
+	cabi_realloc: [4, 1],
+	[formatter + "#format"]: [12, 1],
+	[formatter + "#register-config"]: [2, 1],
+	[formatter + "#[dtor]config"]: [1, 0],
+	["cabi_post_" + formatter + "#format"]: [1, 0],
+	["cabi_post_" + formatter + "#register-config"]: [1, 0],
+	_initialize: [0, 0],
+};
 
 test("generates static bindings and initializes each adapter once", async () => {
 	const fixture = await createFixture();
@@ -17,7 +28,8 @@ test("generates static bindings and initializes each adapter once", async () => 
 		baseDir: fixture.root,
 	});
 
-	assert.deepEqual(result.endpoints, ["wasm_fmt_format"]);
+	assert.equal(result.hostImports, false);
+	assert.deepEqual(await readFile(join(fixture.outDir, "fixture.component.wasm")), fixture.component);
 	assert.deepEqual(result.exports, ["format"]);
 	assert.equal(result.initialize, "_initialize");
 	const sourceAdapter = await import(pathToFileURL(join(fixture.root, "adapter.js")));
@@ -39,32 +51,33 @@ test("generates static bindings and initializes each adapter once", async () => 
 	assert.equal(webModule.format, adapter.getLastFormat());
 
 	const wasmTypes = await readFile(join(fixture.outDir, "fixture.wasm.d.ts"), "utf8");
-	assert.match(wasmTypes, /wasm_fmt_format\(ptr: number, len: number\): 0 \| 1 \| 2 \| 3/);
+	assert.ok(wasmTypes.includes(`as "${formatter}#format"`));
+	assert.match(wasmTypes, /p11: number/);
 	assert.match(wasmTypes, /_initialize\(\): void/);
 
 	const copiedAsset = await readFile(join(fixture.outDir, "NOTICE"), "utf8");
 	assert.equal(copiedAsset, "fixture asset");
 });
 
-test("rejects imported, incomplete, and endpoint-less guests", async (context) => {
+test("rejects unsupported imports and missing canonical exports", async (context) => {
 	const imported = await createFixture({ imports: true });
 	await context.test("imports", async () => {
-		await assert.rejects(generateBindings(imported.config, { baseDir: imported.root }), /zero imports/);
+		await assert.rejects(generateBindings(imported.config, { baseDir: imported.root }), /unsupported or duplicate import env\/host/);
 	});
 
-	const incomplete = await createFixture({ omit: "wasm_fmt_error" });
+	const incomplete = await createFixture({ omit: "cabi_realloc" });
 	await context.test("missing core export", async () => {
 		await assert.rejects(
 			generateBindings(incomplete.config, { baseDir: incomplete.root }),
-			/must export function wasm_fmt_error/,
+			/missing canonical ABI export cabi_realloc/,
 		);
 	});
 
-	const endpointLess = await createFixture({ endpoint: false });
+	const endpointLess = await createFixture({ omit: formatter + "#format" });
 	await context.test("missing formatter endpoint", async () => {
 		await assert.rejects(
 			generateBindings(endpointLess.config, { baseDir: endpointLess.root }),
-			/at least one formatter endpoint/,
+			/missing canonical ABI export .*#format/,
 		);
 	});
 });
@@ -236,13 +249,13 @@ test("CLI loads bridge.bindings.mjs by default", async () => {
 	const { stdout } = await execFileAsync(process.execPath, [cli], {
 		cwd: fixture.root,
 	});
-	assert.match(stdout, /Generated 7 Bridge binding files/);
+	assert.match(stdout, /Generated 8 Bridge binding files/);
 	const generated = await import(pathToFileURL(join(fixture.root, "cli-pkg", "fixture_node.js")));
 	assert.equal(generated.format("cli"), "CLI");
 });
 
 /**
- * @param {{ imports?: boolean, omit?: string, endpoint?: boolean }} [options]
+ * @param {{ imports?: boolean, omit?: string, hostImports?: boolean, badSignature?: boolean, badExport?: string }} [options]
  */
 async function createFixture(options = {}) {
 	const root = await mkdtemp(join(tmpdir(), "wasm-fmt-bindgen-"));
@@ -252,6 +265,9 @@ async function createFixture(options = {}) {
 		join(root, "node_modules/@wasm-fmt/runtime"),
 	);
 	const wasm = createWasm(options);
+	// The builder checks full WIT conformance. Bindgen checks the embedded core section.
+	const component = Buffer.from([0, 97, 115, 109, 13, 0, 1, 0, ...section(1, [...wasm])]);
+	await writeFile(join(root, "fixture.component.wasm"), component);
 	await writeFile(join(root, "fixture.wasm"), wasm);
 	await writeFile(
 		join(root, "adapter.js"),
@@ -285,6 +301,7 @@ export function getLastFormat() {
 		root,
 		outDir: join(root, "pkg"),
 		wasm,
+		component,
 		config: {
 			name: "fixture",
 			wasm: "fixture.wasm",
@@ -300,97 +317,36 @@ export function getLastFormat() {
 }
 
 /**
- * @param {{ imports?: boolean, omit?: string, endpoint?: boolean }} options
+ * @param {{ imports?: boolean, omit?: string, hostImports?: boolean, badSignature?: boolean, badExport?: string }} options
  */
 function createWasm(options) {
-	const core = [
-		"wasm_fmt_abi_version",
-		"wasm_fmt_alloc",
-		"wasm_fmt_reset",
-		"wasm_fmt_register_config",
-		"wasm_fmt_release_config",
-		"wasm_fmt_output",
-		"wasm_fmt_error",
+	const imports = [[`[export]${formatter}`, "[resource-new]config", 1, 1]];
+	if (options.hostImports) imports.push([host, "format-embedded", options.badSignature ? 6 : 7, 0]);
+	if (options.imports) imports.push(["env", "host", 0, 0]);
+	const exports = Object.entries(signatures)
+		.filter(([name]) => name !== options.omit)
+		.map(([name, [params, results]]) => [name, params + Number(name === options.badExport), results]);
+	const signature = (params, results) => [0x60, params, ...Array(params).fill(0x7f), results, ...Array(results).fill(0x7f)];
+	const types = [
+		...imports.map(([, , params, results]) => signature(params, results)),
+		...exports.map(([, params, results]) => signature(params, results)),
 	];
-	const functions = core.filter((name) => name !== options.omit);
-	if (options.endpoint !== false) {
-		functions.push("wasm_fmt_format");
-	}
-	functions.push("_initialize");
-
-	const bytes = [
-		0x00,
-		0x61,
-		0x73,
-		0x6d,
-		0x01,
-		0x00,
-		0x00,
-		0x00,
-		...section(
-			1,
-			vector([
-				[0x60, 0x00, 0x00],
-				[0x60, 2, 127, 127, 1, 127],
-				[0x60, 0, 1, 127],
-				[0x60, 2, 127, 127, 0],
-				[0x60, 1, 127, 1, 127],
-				[0x60, 3, 127, 127, 127, 1, 127],
-				[0x60, 1, 127, 0],
-			]),
-		),
-	];
-
-	const importedFunctions = options.hostImports ? 3 : options.imports === true ? 1 : 0;
-	if (options.hostImports) {
-		bytes.push(
-			...section(
-				2,
-				vector(
-					["format_embedded", "embedded_result_len", "read_embedded_result"].map((name, index) => [
-						...nameBytes("wasm_fmt_host"),
-						...nameBytes(name),
-						0,
-						options.badSignature ? 0 : index + 1,
-					]),
-				),
-			),
-		);
-	}
-	if (options.imports === true) {
-		const importedFunction = [...nameBytes("env"), ...nameBytes("host"), 0x00, 0x00];
-		bytes.push(...section(2, vector([importedFunction])));
-	}
-
-	const signatureTypes = {
-		wasm_fmt_abi_version: 2,
-		wasm_fmt_alloc: 4,
-		wasm_fmt_reset: 0,
-		wasm_fmt_register_config: 5,
-		wasm_fmt_release_config: 6,
-		wasm_fmt_output: 2,
-		wasm_fmt_error: 2,
-		wasm_fmt_format: 1,
-		_initialize: 0,
-	};
-	const typeOf = (name) => (name === options.badExport ? (signatureTypes[name] === 0 ? 2 : 0) : signatureTypes[name]);
-	bytes.push(...section(3, vector(functions.map((name) => [typeOf(name)]))));
-	bytes.push(...section(5, vector([[0x00, 0x01]])));
-
-	const exported = [
-		[...nameBytes("memory"), 0x02, 0x00],
-		...functions.map((name, index) => [...nameBytes(name), 0x00, ...encodeU32(index + importedFunctions)]),
-	];
-	bytes.push(...section(7, vector(exported)));
-
-	const bodies = functions.map((name) => {
-		const type = typeOf(name);
-		const returnsValue = [1, 2, 4, 5].includes(type);
-		const body = [0, ...(returnsValue ? [0x41, name === "wasm_fmt_abi_version" ? 1 : 0] : []), 0x0b];
+	const bodies = exports.map(([, , results]) => {
+		const body = [0, ...(results ? [0x41, 0] : []), 0x0b];
 		return [...encodeU32(body.length), ...body];
 	});
-	bytes.push(...section(10, vector(bodies)));
-	return Uint8Array.from(bytes);
+	return Uint8Array.from([
+		0, 97, 115, 109, 1, 0, 0, 0,
+		...section(1, vector(types)),
+		...section(2, vector(imports.map(([module, name], i) => [...nameBytes(module), ...nameBytes(name), 0, i]))),
+		...section(3, vector(exports.map((_, i) => [i + imports.length]))),
+		...section(5, vector([[0, 1]])),
+		...section(7, vector([
+			[...nameBytes("memory"), 2, 0],
+			...exports.map(([name], i) => [...nameBytes(name), 0, i + imports.length]),
+		])),
+		...section(10, vector(bodies)),
+	]);
 }
 
 /**
@@ -444,9 +400,9 @@ for (const target of ["web", "vite"]) {
 			`
 let input;
 export function setInput(value) { input = value; }
-export default async function load() {
+export default async function load(imports) {
 	const bytes = await input;
-	return new WebAssembly.Instance(new WebAssembly.Module(bytes));
+	return new WebAssembly.Instance(new WebAssembly.Module(bytes), imports);
 }
 `,
 		);
@@ -549,6 +505,16 @@ test("rejects unsafe filenames including inferred Wasm filenames before writing"
 	);
 });
 
+test("the companion component participates in all path checks", async () => {
+	const fixture = await createFixture();
+	const generate = (config) => generateBindings({ ...fixture.config, ...config }, { baseDir: fixture.root });
+	await assert.rejects(generate({ adapterFile: "fixture.component.wasm" }), /destination collision/);
+	const sidecar = join(fixture.root, "fixture.component.wasm");
+	await rename(sidecar, sidecar + ".original");
+	await symlink(sidecar + ".original", sidecar);
+	await assert.rejects(generate({}), /symbolic link/);
+});
+
 test("generated Wasm import entries execute under Node's ESM integration", async () => {
 	const fixture = await createFixture();
 	await generateBindings(fixture.config, { baseDir: fixture.root });
@@ -572,26 +538,16 @@ test("host imports use explicit instances and source-phase bundler loading", asy
 	const invalid = await createFixture({ hostImports: true, badSignature: true });
 	await assert.rejects(
 		generateBindings(invalid.config, { baseDir: invalid.root }),
-		/invalid wasm_fmt_host.* signature/,
+		/invalid .*format-embedded signature/,
 	);
 });
 
 test("rejects incorrect core, endpoint, and initializer signatures before writing", async () => {
-	for (const name of [
-		"wasm_fmt_abi_version",
-		"wasm_fmt_alloc",
-		"wasm_fmt_reset",
-		"wasm_fmt_register_config",
-		"wasm_fmt_release_config",
-		"wasm_fmt_output",
-		"wasm_fmt_error",
-		"wasm_fmt_format",
-		"_initialize",
-	]) {
+	for (const name of Object.keys(signatures)) {
 		const fixture = await createFixture({ badExport: name });
 		await assert.rejects(
 			generateBindings(fixture.config, { baseDir: fixture.root }),
-			new RegExp(`invalid ${name} signature`),
+			{ message: `invalid ${name} signature` },
 		);
 		await assert.rejects(readFile(join(fixture.outDir, "fixture_node.js")), { code: "ENOENT" });
 	}

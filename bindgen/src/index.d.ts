@@ -11,7 +11,7 @@ export interface BindingsAsset {
 export interface BindingsConfig {
 	/** Filename prefix. Hyphenated names use a hyphen before each target suffix. */
 	name: string;
-	/** Core Wasm path. Canonical guests require a sibling <stem>.component.wasm. */
+	/** Core Wasm path with a required sibling <stem>.component.wasm. */
 	wasm: string;
 	/** Ship the canonical JS host and its license for direct browser imports. */
 	bundleRuntime?: boolean;
@@ -49,8 +49,6 @@ export interface GenerateBindingsResult {
 	outDir: string;
 	/** Absolute paths copied or generated during this call. */
 	files: readonly string[];
-	/** Inspected formatter endpoint exports. */
-	endpoints: readonly string[];
 	/** Public function exports discovered from the formatter adapter. */
 	exports: readonly string[];
 	/** Initializer selected for generated entry points, if any. */
