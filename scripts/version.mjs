@@ -59,7 +59,7 @@ export function planVersion(read, requested) {
 	for (const path of ["Cargo.lock", "crates/wasm-fmt-fdk/tests/fixtures/Cargo.lock"]) {
 		let content = read(path);
 		const names = ["wasm-fmt-fdk", "wasm-fmt-fdk-macros"];
-		if (path === "Cargo.lock") names.push("bridge-conformance-rust");
+		if (path === "Cargo.lock") names.push("bridge-conformance-rust", "wasm-fmt-wit");
 		for (const name of names) {
 			const pattern = new RegExp(`(\\[\\[package\\]\\]\\nname = "${name}"\\nversion = ")([^"\\n]+)(")`, "g");
 			content = replaceOne(content, pattern, (_match, before, version, after) => {

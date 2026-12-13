@@ -1,0 +1,16 @@
+[package]
+name = "wasm-fmt-wit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shared WebAssembly interface for wasm-fmt formatters"
+include = ["bridge.wit", "src/**", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
+
+[features]
+guest = ["dep:wit-bindgen"]
+host-formatting = ["guest"]
+
+[dependencies]
+wit-bindgen = { version = "0.51", default-features = false, features = ["std", "macros", "realloc"], optional = true }

@@ -12,6 +12,7 @@ wire version.
 
 | Package | Purpose |
 | --- | --- |
+| [wasm-fmt-wit](wit/README.md) | Shared WIT for all formatter guests and hosts |
 | [wasm-fmt-fdk](crates/wasm-fmt-fdk/README.md) | Rust formatter development kit, including procedural macros |
 | [Go FDK](fdk-go/README.md) | Go formatter development kit for TinyGo Wasm guests |
 | [@wasm-fmt/runtime](runtime/README.md) | JavaScript host runtime and formatter composition |

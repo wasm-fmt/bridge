@@ -3,6 +3,7 @@ members = [
     "conformance/guests/rust",
     "crates/wasm-fmt-fdk",
     "crates/wasm-fmt-fdk/macros",
+    "wit",
 ]
 resolver = "3"
 

@@ -1,0 +1,60 @@
+package wasm-fmt:bridge@0.2.0;
+
+interface formatter {
+    /// Half-open UTF-8 byte offsets in the original source.
+    record byte-range {
+        start: u32,
+        end: u32,
+    }
+
+    record edit {
+        span: byte-range,
+        text: string,
+    }
+
+    /// A decoded configuration owned by one instance.
+    resource config;
+
+    /// The formatter chooses the encoding of these opaque bytes.
+    register-config: func(bytes: list<u8>) -> result<config, string>;
+
+    variant settings {
+        inline(list<u8>),
+        registered(borrow<config>),
+    }
+
+    record request {
+        source: string,
+        filename: option<string>,
+        config: option<settings>,
+        /// None selects the whole file. Some([]) explicitly selects no ranges.
+        ranges: option<list<byte-range>>,
+    }
+
+    variant update {
+        unchanged,
+        full(string),
+        /// Ordered, non-overlapping edits. Equal-position insertions keep list order.
+        edits(list<edit>),
+    }
+
+    format: func(req: request) -> result<update, string>;
+}
+
+interface host {
+    /// None skips formatting. Some("") is a successful empty replacement.
+    format-embedded: func(
+        source: string,
+        filename: string,
+        line-width: option<u32>,
+    ) -> result<option<string>, string>;
+}
+
+world plugin {
+    export formatter;
+}
+
+world plugin-with-host {
+    import host;
+    export formatter;
+}
