@@ -12,9 +12,9 @@
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/wasm-fmt/bridge.git",
-		"directory": "runtime"
+		"directory": "host-js"
 	},
-	"homepage": "https://github.com/wasm-fmt/bridge/tree/main/runtime#readme",
+	"homepage": "https://github.com/wasm-fmt/bridge/tree/main/host-js#readme",
 	"bugs": {
 		"url": "https://github.com/wasm-fmt/bridge/issues"
 	},

@@ -21,7 +21,7 @@ not release versions.
 Version the interface in [bridge.wit](wit/bridge.wit) independently of package
 releases. After updating the WIT, run `mise run generate:go` and commit the
 regenerated TinyGo bindings. Review the FDK mappings and the hand-written
-JavaScript host in `runtime/src/host.js` and `runtime/src/index.d.ts`.
+JavaScript host in `host-js/src/host.js` and `host-js/src/index.d.ts`.
 Rebuild guests and run conformance against both worlds. Record breaking
 changes in the changelog.
 
@@ -44,9 +44,10 @@ mise run version 0.2.0-rc.1
 ```
 
 These are alternative examples, not a sequence to run. The version task updates
-the workspace version, both public npm packages, bindgen's exact runtime dependency, the exact WIT and macro dependencies,
-the Go conformance requirement, and local package records in both Cargo
-lockfiles. It preserves external dependency resolutions and private fixture
+the workspace version, both public npm packages, bindgen's exact runtime
+dependency, the exact WIT and macro dependencies, the Go conformance
+requirement, and the corresponding records in `package-lock.json` and both
+Cargo lockfiles. It preserves external dependency resolutions and private fixture
 versions. The Rust conformance guest inherits the workspace version; the private
 npm conformance package keeps its own version.
 
@@ -79,7 +80,7 @@ use an explicit non-`latest` distribution tag (for example `--tag next`).
    for all four crates. Cargo uses a temporary local registry for the WIT
    and macro dependencies. Check that the component CLI archive includes
    `Cargo.lock`. The task also checks the npm package contents.
-5. From each of `runtime/` and `bindgen/`, run `npm pack --dry-run` and verify
+5. From each of `host-js/` and `bindgen/`, run `npm pack --dry-run` and verify
    that the declarations, JavaScript, README, and both licenses are included.
    Inspect the packed `package.json` for author, repository (including its
    monorepo directory), homepage, and issue tracker metadata; a successful dry
@@ -100,7 +101,8 @@ chooses to publish:
    available on crates.io, dry-run and publish `wasm-fmt-fdk` and `wasm-fmt-component`.
 2. Publish `@wasm-fmt/runtime`, then `@wasm-fmt/bindgen`, with public access.
    Bindgen depends on the matching runtime for build-time instantiation.
-   Generated formatter packages must also declare their own runtime dependency.
+   Generated formatter packages that import `@wasm-fmt/runtime` also need
+   their own runtime dependency. Standalone loaders can bundle the host.
 3. Create and push `fdk-go/vX.Y.Z` at the release commit for the Go module.
    A root `vX.Y.Z` tag may identify the coordinated repository release but
    does not substitute for the Go subdirectory tag.

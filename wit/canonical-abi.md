@@ -6,7 +6,7 @@ shows the synchronous wasm32 Canonical ABI used by the current build with
 UTF-8 strings. It describes the layout derived from the WIT.
 
 A Component Model host loads the standalone component and lets its runtime
-convert typed values. The [JS host](../runtime/src/host.js) implements those
+convert typed values. The [JS host](../host-js/src/host.js) implements those
 conversions directly for the same core module. A reactor's `_initialize`
 runs once before the first call. Each instance owns its own linear memory
 and configuration resources.

@@ -7,10 +7,15 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 
 test("coordinated bump preserves external dependencies and private fixture versions", () => {
 	const plan = planVersion(read, "1.2.3-rc.1");
-	assert.equal(plan.changes.size, 7);
+	assert.equal(plan.changes.size, 8);
 	const updated = (path) => plan.changes.get(path) ?? read(path);
 	assert.equal(planVersion(updated).current, "1.2.3-rc.1");
 	assert.equal(JSON.parse(updated("bindgen/package.json")).dependencies["@wasm-fmt/runtime"], "1.2.3-rc.1");
+	const { packages } = JSON.parse(updated("package-lock.json"));
+	assert.equal(packages["host-js"].version, "1.2.3-rc.1");
+	assert.equal(packages.bindgen.version, "1.2.3-rc.1");
+	assert.equal(packages.bindgen.dependencies["@wasm-fmt/runtime"], "1.2.3-rc.1");
+	assert.deepEqual(packages.conformance, JSON.parse(read("package-lock.json")).packages.conformance);
 	assert.match(updated("Cargo.toml"), /wasm-fmt-wit = \{ version = "=1.2.3-rc.1"/);
 	assert.match(updated("fdk-rust/Cargo.toml"), /wasm-fmt-fdk-macros = \{ version = "=1.2.3-rc.1"/);
 	assert.equal(updated("wit/bridge.wit"), read("wit/bridge.wit"));

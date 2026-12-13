@@ -3,9 +3,9 @@ import { readFile, mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { generateBindings } from "../../bindgen/src/index.js";
+import { generateBindings } from "@wasm-fmt/bindgen";
 import test from "node:test";
-import { createBridgeHost, createFormatterContext } from "../../runtime/src/index.js";
+import { createBridgeHost, createFormatterContext } from "@wasm-fmt/runtime";
 
 const guests = ["rust", "go"];
 
@@ -109,7 +109,7 @@ for (const name of guests) {
 		const root = await mkdtemp(join(tmpdir(), "bridge-factory-"));
 		t.after(() => rm(root, { recursive: true, force: true }));
 		await mkdir(join(root, "node_modules/@wasm-fmt"), { recursive: true });
-		await symlink(fileURLToPath(new URL("../../runtime", import.meta.url)), join(root, "node_modules/@wasm-fmt/runtime"));
+		await symlink(fileURLToPath(new URL("../", import.meta.resolve("@wasm-fmt/runtime"))), join(root, "node_modules/@wasm-fmt/runtime"));
 		await writeFile(join(root, "package.json"), '{"type":"module"}');
 		await writeFile(join(root, "api.d.ts"), "export declare function format(source: string, config?: symbol): string; export declare function createConfig(value: string): symbol;");
 		await writeFile(join(root, "adapter.js"), `export default {

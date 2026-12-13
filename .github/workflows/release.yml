@@ -19,7 +19,7 @@ jobs:
       - run: mise run version:check
       - name: Check release tag matches the package version
         run: |
-          version=$(node -p "require('./runtime/package.json').version")
+          version=$(node -p "require('./host-js/package.json').version")
           test "$GITHUB_REF_NAME" = "v$version"
 
   publish-rust-dependencies:
@@ -76,7 +76,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
       - name: Publish package
-        working-directory: runtime
+        working-directory: host-js
         run: |
           tag=latest
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then tag=next; fi

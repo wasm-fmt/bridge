@@ -1,0 +1,12 @@
+{
+  "name": "wasm-fmt-bridge",
+  "private": true,
+  "workspaces": [
+    "host-js",
+    "bindgen",
+    "conformance"
+  ],
+  "scripts": {
+    "test": "npm test --workspaces"
+  }
+}

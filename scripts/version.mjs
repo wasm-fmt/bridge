@@ -14,6 +14,29 @@ function replaceOne(text, pattern, value, label) {
 	return result;
 }
 
+function updateNpmVersions(read, changes, current, next) {
+	const lock = JSON.parse(read("package-lock.json"));
+	for (const dir of ["host-js", "bindgen"]) {
+		const path = `${dir}/package.json`;
+		const manifest = JSON.parse(read(path));
+		const locked = lock.packages[dir];
+		if (locked?.name !== manifest.name) throw new Error(`package-lock.json: expected ${manifest.name} in ${dir}`);
+		if (manifest.version !== current || locked.version !== current) {
+			throw new Error(`expected ${manifest.name} at ${current} in ${path} and package-lock.json`);
+		}
+		manifest.version = locked.version = next;
+		if (dir === "bindgen") {
+			const runtime = "@wasm-fmt/runtime";
+			if (manifest.dependencies?.[runtime] !== current || locked.dependencies?.[runtime] !== current) {
+				throw new Error(`expected bindgen to depend on ${runtime} ${current} in ${path} and package-lock.json`);
+			}
+			manifest.dependencies[runtime] = locked.dependencies[runtime] = next;
+		}
+		changes.set(path, JSON.stringify(manifest, null, "\t") + "\n");
+	}
+	changes.set("package-lock.json", JSON.stringify(lock, null, 2) + "\n");
+}
+
 export function planVersion(read, requested) {
 	const manifest = read("Cargo.toml");
 	const workspace = /\[workspace\.package\]([\s\S]*?)(?=\n\[|$)/;
@@ -49,11 +72,7 @@ export function planVersion(read, requested) {
 	}
 	changes.set("Cargo.toml", manifest.replace(workspace, (block) =>
 		replaceOne(block, /(^version = ")([^"]+)("$)/gm, (_match, before, _version, after) => before + next + after, "Cargo.toml")));
-	for (const path of ["runtime/package.json", "bindgen/package.json"]) {
-		JSON.parse(read(path));
-		edit(path, /(^\s*"version": ")([^"]+)(",?$)/gm);
-	}
-	edit("bindgen/package.json", /(^\s*"@wasm-fmt\/runtime": ")([^"]+)(",?$)/gm);
+	updateNpmVersions(read, changes, current, next);
 	edit("Cargo.toml", /(^wasm-fmt-wit = \{ version = "=)([^"]+)(".*$)/gm);
 	edit("fdk-rust/Cargo.toml", /(^wasm-fmt-fdk-macros = \{ version = "=)([^"]+)(".*$)/gm);
 	edit("conformance/guests/go/go.mod", /(^require github\.com\/wasm-fmt\/bridge\/fdk-go v)(\S+)($)/gm);

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import test from "node:test";
-import { generateBindings } from "../src/index.js";
+import { generateBindings } from "@wasm-fmt/bindgen";
 
 const execFileAsync = promisify(execFile);
 const formatter = "wasm-fmt:bridge/formatter@0.2.0";
@@ -261,7 +261,7 @@ async function createFixture(options = {}) {
 	const root = await mkdtemp(join(tmpdir(), "wasm-fmt-bindgen-"));
 	await mkdir(join(root, "node_modules/@wasm-fmt"), { recursive: true });
 	await symlink(
-		fileURLToPath(new URL("../../runtime", import.meta.url)),
+		fileURLToPath(new URL("../", import.meta.resolve("@wasm-fmt/runtime"))),
 		join(root, "node_modules/@wasm-fmt/runtime"),
 	);
 	const wasm = createWasm(options);

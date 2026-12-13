@@ -1,4 +1,4 @@
-# Host Runtime
+# JavaScript host (`@wasm-fmt/runtime`)
 
 ## Installation and support
 

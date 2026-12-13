@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createFormatterContext } from "../src/index.js";
+import { createFormatterContext } from "@wasm-fmt/runtime";
 
 test("context isolates registrations, matches names first, and rejects cycles", () => {
 	const context = createFormatterContext();

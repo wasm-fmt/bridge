@@ -11,8 +11,8 @@ Package checks cover the paired artifacts and independent JS factories.
 
 ```sh
 mise install
-npm install --prefix bindgen --ignore-scripts --no-save --package-lock=false ./runtime
-npm test --prefix conformance
+npm ci --offline --ignore-scripts
+npm test --workspace conformance
 ```
 
 Generated cores and components are written to `artifacts/`.

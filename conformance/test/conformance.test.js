@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-import { createBridgeHost } from "../../runtime/src/index.js";
+import { createBridgeHost } from "@wasm-fmt/runtime";
 
 const encoder = new TextEncoder();
 

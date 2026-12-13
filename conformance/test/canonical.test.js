@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { generateBindings } from "../../bindgen/src/index.js";
-import { createBridgeHost } from "../../runtime/src/index.js";
+import { generateBindings } from "@wasm-fmt/bindgen";
+import { createBridgeHost } from "@wasm-fmt/runtime";
 
 const artifact = (name) => fileURLToPath(new URL("../artifacts/" + name, import.meta.url));
 const core = await readFile(artifact("rust-host.wasm"));

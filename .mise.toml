@@ -8,12 +8,10 @@ description = "Run the Bridge unit, binding, and cross-language contract tests"
 run = """
 node scripts/version.mjs --check
 node --test scripts/version.test.mjs
-npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund --prefix bindgen ./runtime
+npm ci --offline --ignore-scripts --no-audit --no-fund
 cargo test --locked --workspace
 go test -C fdk-go ./...
-npm test --prefix runtime
-npm test --prefix bindgen
-npm test --prefix conformance
+npm test
 """
 
 [tasks.version]
@@ -21,7 +19,7 @@ description = "Synchronize release versions: major, minor, patch, or an explicit
 run = "node scripts/version.mjs"
 
 [tasks."version:check"]
-description = "Check release versions and Cargo lockfiles are synchronized"
+description = "Check release versions and lockfiles are synchronized"
 run = "node scripts/version.mjs --check"
 
 [tasks."generate:go"]
@@ -41,6 +39,5 @@ cargo clippy --locked --target wasm32-unknown-unknown -p bridge-conformance-rust
 description = "Verify distributable package contents without publishing"
 run = """
 cargo publish --dry-run --locked --all-features -p wasm-fmt-wit -p wasm-fmt-fdk-macros -p wasm-fmt-fdk -p wasm-fmt-component
-npm pack --dry-run --prefix runtime ./runtime
-npm pack --dry-run --prefix bindgen ./bindgen
+npm pack --dry-run --workspace host-js --workspace bindgen
 """

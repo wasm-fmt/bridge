@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "devDependencies": {
+    "@wasm-fmt/bindgen": "file:../bindgen",
+    "@wasm-fmt/runtime": "file:../host-js"
+  },
   "scripts": {
     "build": "node build.mjs",
     "test": "npm run build && node --test"

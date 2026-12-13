@@ -8,18 +8,18 @@ Each formatter defines how to encode and decode its configuration bytes.
 The [shared WIT](wit/bridge.wit) defines the types and operations for all
 formatters. Its version is independent of the package release versions.
 
-## Packages
+## Repository layout
 
-| Package | Purpose |
-| --- | --- |
-| [wasm-fmt-wit](wit/README.md) | Shared WIT for all formatter guests and hosts |
-| [wasm-fmt-component](component/README.md) | C guest bindings and paired core and Component Model artifacts |
-| [wasm-fmt-fdk](fdk-rust/README.md) | Rust formatter development kit, including procedural macros |
-| [Go FDK](fdk-go/README.md) | Go formatter development kit for TinyGo Wasm guests |
-| [@wasm-fmt/runtime](runtime/README.md) | JavaScript host runtime and formatter composition |
-| [@wasm-fmt/bindgen](bindgen/README.md) | JavaScript bindings generator for compiled formatters |
-
-See each package's README for installation, usage, and supported toolchains.
+| Directory | Package or entry point | Responsibility |
+| --- | --- | --- |
+| [`wit/`](wit/README.md) | `wasm-fmt-wit` | Shared types, worlds and behavior |
+| [`fdk-rust/`](fdk-rust/README.md) | `wasm-fmt-fdk` and [`wasm-fmt-fdk-macros`](fdk-rust/macros/README.md) | Rust formatter implementation |
+| [`fdk-go/`](fdk-go/README.md) | `github.com/wasm-fmt/bridge/fdk-go` | TinyGo formatter implementation |
+| [`component/`](component/README.md) | `wasm-fmt-component` | Guest bindings for C and TinyGo, paired Wasm artifacts |
+| [`host-js/`](host-js/README.md) | `@wasm-fmt/runtime` | Core Wasm execution and formatter composition |
+| [`bindgen/`](bindgen/README.md) | `@wasm-fmt/bindgen` | JavaScript entry points and TypeScript declarations |
+| [`conformance/`](conformance/README.md) | `npm test --workspace conformance` | Shared guest fixtures and host checks |
+| [`scripts/`](scripts/version.mjs) | `mise run version:check` | Coordinated package versions |
 
 ## One formatter, two artifacts
 
@@ -34,6 +34,22 @@ Read the [contract](wit/README.md) for formatter behavior and the
 results cross the core Wasm boundary.
 
 ## Development
+
+The Cargo workspace builds the Rust FDK, WIT bindings, component builder
+and Rust test guest. Run `cargo test --locked --workspace` for Rust or
+`go test -C fdk-go ./...` for the Go FDK.
+
+After editing [bridge.wit](wit/bridge.wit), run `mise run generate:go` and
+include the generated TinyGo guest bindings with the change. `mise run check`
+verifies that the checked-in file matches the contract.
+
+The private npm workspace links the JS host, bindgen and conformance suite
+locally. Run `npm ci --offline --ignore-scripts` from the repository root to
+use `node_modules/.bin/wasm-fmt-bindgen` from this checkout. The Rust and Go
+FDKs and the component builder do not need the npm workspace.
+
+To check the full repository, including [both WIT worlds](conformance/README.md),
+run the following from the checkout root.
 
 ```sh
 mise run check
