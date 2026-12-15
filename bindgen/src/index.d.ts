@@ -13,8 +13,6 @@ export interface BindingsConfig {
 	name: string;
 	/** Core Wasm path with a required sibling <stem>.component.wasm. */
 	wasm: string;
-	/** Ship the canonical JS host and its license for direct browser imports. */
-	bundleRuntime?: boolean;
 	/** Copied Wasm filename; defaults to the input basename. */
 	wasmFile?: string;
 	/** Module whose default export is a formatter adapter. */

@@ -32,6 +32,10 @@ test("generates static bindings and initializes each adapter once", async () => 
 	assert.deepEqual(await readFile(join(fixture.outDir, "fixture.component.wasm")), fixture.component);
 	assert.deepEqual(result.exports, ["format"]);
 	assert.equal(result.initialize, "_initialize");
+	for (const entry of ["factory", "web", "vite"]) {
+		const source = await readFile(join(fixture.outDir, `fixture_${entry}.js`), "utf8");
+		assert.match(source, /from "@wasm-fmt\/runtime"/);
+	}
 	const sourceAdapter = await import(pathToFileURL(join(fixture.root, "adapter.js")));
 	assert.equal(sourceAdapter.getFactoryCalls(), 1);
 
@@ -61,7 +65,7 @@ test("generates static bindings and initializes each adapter once", async () => 
 
 test("every emitted binding has a checked destination before cleanup", async () => {
 	const { config, root, outDir } = await createFixture();
-	const generate = (options) => generateBindings({ ...config, bundleRuntime: true, ...options }, { baseDir: root });
+	const generate = (options) => generateBindings({ ...config, ...options }, { baseDir: root });
 	const { files } = await generate({});
 	const sentinel = join(outDir, "keep");
 	await writeFile(sentinel, "untouched");

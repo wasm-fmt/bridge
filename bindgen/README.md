@@ -6,11 +6,11 @@ Requires Node.js **26.10.0** or newer. Install from npm:
 
 ```sh
 npm install --save-dev @wasm-fmt/bindgen
+npm install @wasm-fmt/runtime
 ```
 
-An adapter using the shared runtime must separately declare
-`@wasm-fmt/runtime` as a runtime dependency. Bindgen remains a build-time
-dependency and does not install the adapter's runtime dependencies.
+Every formatter package must declare `@wasm-fmt/runtime` in `dependencies`.
+Keep `@wasm-fmt/bindgen` in `devDependencies` for the build.
 
 Build-time generator for the JavaScript packaging layer around a Bridge guest.
 It keeps formatter-specific behavior in one adapter while generating the
@@ -167,10 +167,10 @@ performs full component and WIT validation. Add `"./wasm": "./example.wasm"`
 and `"./component": "./example.component.wasm"` to the package's exports.
 These two subpaths resolve to binary assets. No per-package WIT is needed.
 
-The generated factory imports `@wasm-fmt/runtime`, instantiates
-the core, then calls the formatter author's adapter. For standalone browser
-packages, set `bundleRuntime: true` to copy the canonical host
-and its MIT license alongside the bindings. Include both files in the package.
+The generated factory, Web, and Vite entries import `@wasm-fmt/runtime`
+to instantiate the core and call the formatter's adapter. When loading
+the Web entry directly in a browser, use an import map to resolve
+`@wasm-fmt/runtime` to its JavaScript module URL.
 Canonical bundler entries use source-phase imports to provide resource hooks.
 
 ## Independent instances and recovery

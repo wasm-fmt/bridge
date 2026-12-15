@@ -1,5 +1,4 @@
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 
 const DEFAULT_TARGETS = ["bundler", "node", "esm", "web", "vite"];
 const TARGETS = new Set(DEFAULT_TARGETS);
@@ -94,17 +93,6 @@ export function normalizeConfig(input, baseDir) {
 	const assets = normalizeAssets(input.assets, baseDir);
 	const component = join(dirname(wasm), basename(wasm, ".wasm") + ".component.wasm");
 	assets.push({ from: component, to: `${name}.component.wasm` });
-	if (input.bundleRuntime !== undefined && typeof input.bundleRuntime !== "boolean") {
-		throw new TypeError("bundleRuntime must be a boolean");
-	}
-	let runtime = "@wasm-fmt/runtime";
-	if (input.bundleRuntime) {
-		const source = new URL("./host.js", import.meta.resolve("@wasm-fmt/runtime"));
-		const file = `${prefix}runtime.js`;
-		assets.push({ from: fileURLToPath(source), to: file });
-		assets.push({ from: fileURLToPath(new URL("../LICENSE-MIT", source)), to: "LICENSE-Bridge.txt" });
-		runtime = `./${file}`;
-	}
 	const initialize = normalizeInitialize(input.initialize);
 
 	if (!isInside(baseDir, outDir)) {
@@ -135,7 +123,6 @@ export function normalizeConfig(input, baseDir) {
 	return {
 		baseDir,
 		prefix,
-		runtime,
 		name,
 		component,
 		wasm,

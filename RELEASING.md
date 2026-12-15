@@ -101,8 +101,8 @@ chooses to publish:
    available on crates.io, dry-run and publish `wasm-fmt-fdk` and `wasm-fmt-component`.
 2. Publish `@wasm-fmt/runtime`, then `@wasm-fmt/bindgen`, with public access.
    Bindgen depends on the matching runtime for build-time instantiation.
-   Generated formatter packages that import `@wasm-fmt/runtime` also need
-   their own runtime dependency. Standalone loaders can bundle the host.
+   Every generated formatter package must declare `@wasm-fmt/runtime`
+   in its own `dependencies` for the JavaScript entry points.
 3. Create and push `fdk-go/vX.Y.Z` at the release commit for the Go module.
    A root `vX.Y.Z` tag may identify the coordinated repository release but
    does not substitute for the Go subdirectory tag.

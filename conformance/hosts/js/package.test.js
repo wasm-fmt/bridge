@@ -26,9 +26,18 @@ test("core modules expose only the selected WIT formatter interface", async () =
   }
 });
 
-test("bindgen checks a pair before cleaning, and bundles a standalone JS host", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "bridge-canonical-"));
+async function createPackage(t) {
+  const root = await mkdtemp(join(tmpdir(), "bridge-package-"));
   t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, "node_modules/@wasm-fmt"), { recursive: true });
+  const runtime = fileURLToPath(new URL("../", import.meta.resolve("@wasm-fmt/runtime")));
+  await symlink(runtime, join(root, "node_modules/@wasm-fmt/runtime"), "junction");
+  await writeFile(join(root, "package.json"), '{"type":"module"}');
+  return root;
+}
+
+test("bindgen checks a pair before cleaning and uses the external JS host", async (t) => {
+  const root = await createPackage(t);
   await writeFile(join(root, "adapter.mjs"), `export default {
     create(wasm, host) {
       const runtime = host.createRuntime(wasm);
@@ -41,7 +50,6 @@ test("bindgen checks a pair before cleaning, and bundles a standalone JS host", 
     adapter: "adapter.mjs",
     types: { main: "api.d.ts" },
     wasm: "formatter.wasm",
-    bundleRuntime: true,
     clean: true,
   };
   const sibling = join(root, "formatter.component.wasm");
@@ -76,11 +84,7 @@ test("bindgen checks a pair before cleaning, and bundles a standalone JS host", 
 
 for (const name of guests) {
   test(`${name} generated factories isolate configs and recover from a trapped instance`, async (t) => {
-    const root = await mkdtemp(join(tmpdir(), "bridge-factory-"));
-    t.after(() => rm(root, { recursive: true, force: true }));
-    await mkdir(join(root, "node_modules/@wasm-fmt"), { recursive: true });
-    await symlink(fileURLToPath(new URL("../", import.meta.resolve("@wasm-fmt/runtime"))), join(root, "node_modules/@wasm-fmt/runtime"));
-    await writeFile(join(root, "package.json"), '{"type":"module"}');
+    const root = await createPackage(t);
     await writeFile(join(root, "api.d.ts"), "export declare function format(source: string, config?: symbol): string; export declare function createConfig(value: string): symbol;");
     await writeFile(join(root, "adapter.js"), `export default {
       create(wasm, host) {
