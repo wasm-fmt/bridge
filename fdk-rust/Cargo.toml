@@ -18,5 +18,5 @@ name = "bridge"
 host-formatting = ["wasm-fmt-wit/host-formatting"]
 
 [dependencies]
-wasm-fmt-fdk-macros = { version = "=0.2.1", path = "macros" }
+wasm-fmt-fdk-macros = { version = "=0.2.2", path = "macros" }
 wasm-fmt-wit = { workspace = true, features = ["guest"] }
