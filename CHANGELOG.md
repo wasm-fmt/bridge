@@ -2,18 +2,43 @@
 
 ## Unreleased
 
-- Go formatters bind their engine once with `bridge.Export`. The FDK
-  ships the TinyGo bindings generated from the shared WIT, including the
-  synchronous host callback.
-- Rust formatter guests now target the shared `wasm-fmt:bridge@0.2.0` WIT
-  world. Rebuild the guest and regenerate its JavaScript bindings together.
-- The `wasm-fmt-component` CLI builds a core Wasm module and a standalone
-  WebAssembly component from the same formatter. Install it with
-  `cargo install wasm-fmt-component --locked`. Bindgen verifies and copies
-  the pair automatically.
-- Import `createBridgeHost` and `createFormatterContext` from `@wasm-fmt/runtime`.
-  Pass a single request object to `runtime.invoke`. Rebuild any TLV guests
-  with the current FDK before generating bindings.
+- **Breaking change.** Bindgen no longer bundles the JavaScript runtime.
+  Remove `bundleRuntime` from the bindings config and add `@wasm-fmt/runtime`
+  to the formatter package's `dependencies`. When loading the Web entry
+  directly in a browser, use an import map to resolve `@wasm-fmt/runtime`.
+
+## 0.2.1 - 2026-12-14
+
+**Breaking change.** The shared `wasm-fmt:bridge@0.2.0` interface replaces the
+TLV protocol. The new `wasm-fmt-wit` crate ships the WIT definitions and Rust
+guest bindings. Rebuild guests with the matching FDK and regenerate their
+JavaScript bindings.
+
+- In Rust, remove explicit `bridge::guest!` declarations. The FDK infers the
+  guest from the formatter and configuration attributes. It routes whole-file
+  and range requests through one WIT operation.
+- In Go, call `bridge.Export` once to bind the formatter engine. The FDK ships
+  generated TinyGo bindings for both standalone formatters and those that
+  call the host for embedded formatting.
+- The new `wasm-fmt-component` CLI builds a standalone `.component.wasm` for
+  hosts such as Wasmtime and extracts the matching core `.wasm` for JavaScript.
+  Bindgen now requires both files, verifies that they match and packages them
+  together. The CLI also generates C and TinyGo bindings.
+- In JavaScript, use `createBridgeHost()` from `@wasm-fmt/runtime` to create
+  one host per instance. Replace `createBridgeRuntime(wasm, options)` with
+  `host.createRuntime(wasm, options)` and pass a single request object to
+  `runtime.invoke`.
+- Bindgen accepts hyphenated formatter names such as `clang-format`.
+  The result of `generateBindings()` no longer includes an `endpoints` list.
+- The Web loader reports HTTP failures before compiling Wasm. Generated Web
+  and Vite declarations now resolve their TypeScript imports correctly.
+
+## 0.1.0 - 2026-10-10
+
+- Removed the Node.js `engines` constraint from `@wasm-fmt/runtime`.
+  `@wasm-fmt/bindgen` still requires Node.js 26.10.0 or newer.
+- Updated the development toolchains to Rust 1.99.0, Go 1.27.2, TinyGo 0.43.0
+  and Node.js 26.11.1.
 
 ## 0.0.1 - 2026-09-29
 
