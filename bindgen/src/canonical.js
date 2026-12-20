@@ -64,15 +64,68 @@ export function verifyPair(core, component) {
 	if (count !== 1) throw new Error("expected one byte-identical formatter core in component");
 }
 
-// The engine validates the binary before this reader runs. Reject type forms
-// we cannot inspect rather than silently accepting an unverifiable ABI.
+// The engine has already validated the module. Keep one slot per type index,
+// including non-functions and every member of an explicit recursive group.
+// Only all-i32 signatures can match the Bridge ABI.
+function readTypes(byte, u32) {
+	function storageType() {
+		const type = byte();
+		if (type >= 0x7b && type <= 0x7f) return type; // vector and number types
+		if (type >= 0x69 && type <= 0x74) return type; // shorthand references
+		if (type === 0x77 || type === 0x78) return type; // packed fields
+		if (type === 0x63 || type === 0x64) {
+			// ref null / ref. An abstract heap type or s33 index occupies
+			// one LEB128 value. Only its length matters here.
+			u32();
+			return type;
+		}
+		throw new Error("unsupported Wasm storage type");
+	}
+
+	function i32Arity() {
+		const count = u32();
+		let allI32 = true;
+		for (let i = 0; i < count; i++) {
+			if (storageType() !== 0x7f) allI32 = false;
+		}
+		return allI32 ? count : undefined;
+	}
+
+	function subtype(form) {
+		if (form === 0x4f || form === 0x50) {
+			for (let supers = u32(); supers > 0; supers--) u32();
+			form = byte();
+		}
+		if (form === 0x60) return [i32Arity(), i32Arity()];
+		if (form !== 0x5e && form !== 0x5f) throw new Error("unsupported Wasm composite type");
+		const fields = form === 0x5e ? 1 : u32(); // array or struct
+		for (let i = 0; i < fields; i++) {
+			storageType();
+			byte(); // mutability
+		}
+		return undefined;
+	}
+
+	const types = [];
+	for (let groups = u32(); groups > 0; groups--) {
+		const form = byte();
+		if (form === 0x4e) {
+			for (let members = u32(); members > 0; members--) types.push(subtype(byte()));
+		} else {
+			types.push(subtype(form));
+		}
+	}
+	return types;
+}
+
 export function validateSignatures(bytes, initialize) {
 	let offset = 8;
+	const readByte = () => bytes[offset++];
 	const u32 = () => {
 		let value = 0;
 		let shift = 0;
 		for (;;) {
-			const byte = bytes[offset++];
+			const byte = readByte();
 			value += (byte & 127) * 2 ** shift;
 			if ((byte & 128) === 0) return value;
 			shift += 7;
@@ -84,35 +137,22 @@ export function validateSignatures(bytes, initialize) {
 		offset += length;
 		return value;
 	};
-	const valueTypes = () =>
-		Array.from({ length: u32() }, () => {
-			const type = bytes[offset++];
-			if (![0x7f, 0x7e, 0x7d, 0x7c, 0x7b, 0x70, 0x6f].includes(type)) {
-				throw new Error("Bridge requires core value types, without typed references");
-			}
-			return type;
-		});
-	const types = [];
+	let types = [];
 	const functions = [];
 	const exports = new Map();
 	const imports = [];
 	while (offset < bytes.length) {
-		const section = bytes[offset++];
+		const section = readByte();
 		const length = u32();
 		const end = offset + length;
 		if (section === 1) {
-			const count = u32();
-			for (let i = 0; i < count; i++) {
-				if (bytes[offset++] !== 0x60)
-					throw new Error("Bridge requires core function types, without GC type declarations");
-				types.push([valueTypes(), valueTypes()]);
-			}
+			types = readTypes(readByte, u32);
 		} else if (section === 2) {
 			const count = u32();
 			for (let i = 0; i < count; i++) {
 				const module = string();
 				const name = string();
-				const kind = bytes[offset++];
+				const kind = readByte();
 				if (kind !== 0) throw new Error("unsupported Bridge import");
 				const type = u32();
 				functions.push(type);
@@ -125,27 +165,27 @@ export function validateSignatures(bytes, initialize) {
 			const count = u32();
 			for (let i = 0; i < count; i++) {
 				const name = string();
-				const kind = bytes[offset++];
+				const kind = readByte();
 				const index = u32();
 				if (kind === 0) exports.set(name, index);
 			}
 		}
 		offset = end;
 	}
-	const signature = (params, results) => [Array(params).fill(0x7f), Array(results).fill(0x7f)];
-	const check = (name, type, expected) => {
-		if (JSON.stringify(types[type]) !== JSON.stringify(expected)) {
+	const check = (name, type, [params, results]) => {
+		const actual = types[type];
+		if (!actual || actual[0] !== params || actual[1] !== results) {
 			throw new Error(`invalid ${name} signature`);
 		}
 	};
 	if (initialize !== undefined) {
-		check(initialize, functions[exports.get(initialize)], signature(0, 0));
+		check(initialize, functions[exports.get(initialize)], [0, 0]);
 	}
 	for (const { module, name, type } of imports) {
 		const key = module + "/" + name;
-		check(key, type, signature(...importsABI.get(key)));
+		check(key, type, importsABI.get(key));
 	}
 	for (const [name, arity] of exportsABI) {
-		check(name, functions[exports.get(name)], signature(...arity));
+		check(name, functions[exports.get(name)], arity);
 	}
 }

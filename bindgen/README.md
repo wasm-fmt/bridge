@@ -159,6 +159,11 @@ export default {
 };
 ```
 
+Guests can use WasmGC internally, including recursive types and typed
+references. The build and runtime engines must support the features used
+by the guest. Bridge functions still use the [wasm32 Canonical ABI](../wit/canonical-abi.md)
+with `i32` parameters and results and an exported linear memory.
+
 Bindgen checks the formatter exports, resource imports, optional embedded
 callback, memory and initializer signatures. For `build/example.wasm`, it checks that the adjacent
 `build/example.component.wasm` contains exactly one byte-identical copy of

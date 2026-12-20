@@ -277,8 +277,18 @@ test("CLI loads bridge.bindings.mjs by default", async () => {
 });
 
 /**
- * @param {{ imports?: boolean, omit?: string, hostImports?: boolean, badSignature?: boolean, badExport?: string }} [options]
+ * @typedef {object} FixtureOptions
+ * @property {boolean} [imports]
+ * @property {string} [omit]
+ * @property {boolean} [hostImports]
+ * @property {boolean} [badSignature]
+ * @property {string} [badExport]
+ * @property {boolean} [gc]
+ * @property {string} [refParam]
+ * @property {string} [refImportResult]
  */
+
+/** @param {FixtureOptions} [options] */
 async function createFixture(options = {}) {
 	const root = await mkdtemp(join(tmpdir(), "wasm-fmt-bindgen-"));
 	await mkdir(join(root, "node_modules/@wasm-fmt"), { recursive: true });
@@ -338,9 +348,17 @@ export function getLastFormat() {
 	};
 }
 
-/**
- * @param {{ imports?: boolean, omit?: string, hostImports?: boolean, badSignature?: boolean, badExport?: string }} options
- */
+// One recursive group, followed by ordinary function types. The first
+// Bridge import is the last member of the group and shares its index space.
+const gcTypes = [
+	[0x50, 0, 0x5f, 1, 0x78, 0], // (sub (struct (field i8)))
+	[0x4f, 1, 0, 0x5f, 2, 0x78, 0, 0x77, 1], // (sub final 0 (struct (field i8) (field (mut i16))))
+	[0x5e, 0x63, 3, 1], // (array (mut (ref null 3)))
+	[0x5f, 1, 0x64, 2, 0], // (struct (field (ref 2)))
+	[0x60, 3, 0x63, 0x80, 0, 0x64, 0x6a, 0x6e, 1, 0x6d], // (param (ref null 0) (ref array) anyref) (result eqref)
+];
+
+/** @param {FixtureOptions} options */
 function createWasm(options) {
 	const imports = [[`[export]${formatter}`, "[resource-new]config", 1, 1]];
 	if (options.hostImports) imports.push([host, "format-embedded", options.badSignature ? 6 : 7, 0]);
@@ -348,11 +366,20 @@ function createWasm(options) {
 	const exports = Object.entries(signatures)
 		.filter(([name]) => name !== options.omit)
 		.map(([name, [params, results]]) => [name, params + Number(name === options.badExport), results]);
-	const signature = (params, results) => [0x60, params, ...Array(params).fill(0x7f), results, ...Array(results).fill(0x7f)];
+	const signature = (name, params, results) => {
+		const args = Array(params).fill([0x7f]);
+		const returns = Array(results).fill([0x7f]);
+		if (name === options.refParam) args[0] = [0x63, 0];
+		if (name === options.refImportResult) returns[0] = [0x63, 0];
+		return [0x60, ...vector(args), ...vector(returns)];
+	};
 	const types = [
-		...imports.map(([, , params, results]) => signature(params, results)),
-		...exports.map(([, params, results]) => signature(params, results)),
+		...imports.map(([, name, params, results]) => signature(name, params, results)),
+		...exports.map(([name, params, results]) => signature(name, params, results)),
 	];
+	const firstType = options.gc ? gcTypes.length : 0;
+	if (options.gc) types[0] = [0x4e, ...vector([...gcTypes, types[0]])];
+	const imported = imports.map(([module, name], i) => [...nameBytes(module), ...nameBytes(name), 0, firstType + i]);
 	const bodies = exports.map(([, , results]) => {
 		const body = [0, ...(results ? [0x41, 0] : []), 0x0b];
 		return [...encodeU32(body.length), ...body];
@@ -360,8 +387,8 @@ function createWasm(options) {
 	return Uint8Array.from([
 		0, 97, 115, 109, 1, 0, 0, 0,
 		...section(1, vector(types)),
-		...section(2, vector(imports.map(([module, name], i) => [...nameBytes(module), ...nameBytes(name), 0, i]))),
-		...section(3, vector(exports.map((_, i) => [i + imports.length]))),
+		...section(2, vector(imported)),
+		...section(3, vector(exports.map((_, i) => [firstType + i + imports.length]))),
 		...section(5, vector([[0, 1]])),
 		...section(7, vector([
 			[...nameBytes("memory"), 2, 0],
@@ -562,6 +589,29 @@ test("host imports use explicit instances and source-phase bundler loading", asy
 		generateBindings(invalid.config, { baseDir: invalid.root }),
 		/invalid .*format-embedded signature/,
 	);
+});
+
+test("resolves Bridge signatures inside and after a WasmGC recursive group", async () => {
+	const { config, root, outDir } = await createFixture({ gc: true, hostImports: true });
+	const result = await generateBindings(config, { baseDir: root });
+	assert.equal(result.initialize, "_initialize");
+	assert.equal(result.hostImports, true);
+	const api = await import(pathToFileURL(join(outDir, "fixture_node.js")));
+	assert.equal(api.format("gc"), "GC");
+});
+
+test("rejects typed references in Bridge imports and exports even with the expected arity", async () => {
+	const resource = "[resource-new]config";
+	const format = formatter + "#format";
+	for (const [options, name] of [
+		[{ refParam: resource }, `[export]${formatter}/${resource}`],
+		[{ refImportResult: resource }, `[export]${formatter}/${resource}`],
+		[{ refParam: format }, format],
+	]) {
+		const { config, root, outDir } = await createFixture({ gc: true, ...options });
+		await assert.rejects(generateBindings(config, { baseDir: root }), { message: `invalid ${name} signature` });
+		await assert.rejects(readFile(join(outDir, "fixture_node.js")), { code: "ENOENT" });
+	}
 });
 
 test("rejects incorrect core, endpoint, and initializer signatures before writing", async () => {
