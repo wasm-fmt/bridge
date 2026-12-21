@@ -8,7 +8,7 @@ publish = false
 [workspace]
 
 [dev-dependencies]
-wasmtime = { version = "51", default-features = false, features = ["component-model", "cranelift", "runtime", "std"] }
+wasmtime = { version = "52", default-features = false, features = ["component-model", "cranelift", "runtime", "std"] }
 
 [profile.dev]
 debug = 0
